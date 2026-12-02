@@ -1,0 +1,9 @@
+{
+ "language": "de",
+ "model": "opus",
+ "model_id": "claude-opus-5-5",
+ "claude_code": "2.1.334 (Claude Code)",
+ "voice": "Anna",
+ "rounds": 24,
+ "started": "20261202-205627"
+}
