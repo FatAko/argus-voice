@@ -1,14 +1,13 @@
 [project]
 name = "argus-voice-engine"
 version = "0.1.0"
-description = "Sprach-Engine für argus-voice: Parakeet hört, Phonon/ZONOS3 spricht, lokal auf Apple Silicon"
+description = "Speech engine of argus-voice: Parakeet listens, Qwen3-TTS speaks, locally on Apple silicon"
 requires-python = ">=3.12,<3.13"
 license = { text = "MIT" }
 dependencies = [
     "mlx==0.32.4",
     "mlx-audio==0.6.6",
     "parakeet-mlx==0.7.0",
-    "ptts==0.7.1",
     "numpy>=2.0",
     "sounddevice>=0.5",
     "soundfile>=0.13",
@@ -21,7 +20,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-# nur für den Prüfstand (bench/): Qualitätsmaße und Auswertung
+# only for the measurement tools (bench/): quality measures and evaluation
 dev = [
     "pytest>=8",
     "torch>=2.8",

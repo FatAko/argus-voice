@@ -128,13 +128,8 @@ def pick_devices(input_name=None, output_name=None) -> tuple[int | None, int | N
 class AudioIO:
     def __init__(self, on_frame: Callable[[np.ndarray, float], None], input_device: int | None = None,
                  output_device: int | None = None, aec: bool = True, inject: bool = False,
-                 echo_sim: tuple[float, float] | None = None, mute_output: bool = False, effect: float = 0.0):
+                 echo_sim: tuple[float, float] | None = None, mute_output: bool = False):
         self.on_frame = on_frame
-        self.fx = None
-        if effect and effect > 0:
-            from .effekt import KiEffekt
-
-            self.fx = KiEffekt(RATE, effect)  # Klangeffekt "Computerstimme" (Stereo), Stärke 0 bis 2
         self.input_device = input_device
         self.output_device = output_device
         # Kein Ausgang gewählt: dem macOS-Standard folgen, auch wenn er während des Laufs wechselt
@@ -204,8 +199,7 @@ class AudioIO:
         else:
             self.in_stream = sd.InputStream(samplerate=RATE, blocksize=BLOCK, dtype="int16", channels=1,
                                             device=self.input_device, callback=self._cb_in, latency="low")
-            self.stream = sd.OutputStream(samplerate=RATE, blocksize=BLOCK, dtype="int16",
-                                          channels=2 if self.fx is not None else 1,
+            self.stream = sd.OutputStream(samplerate=RATE, blocksize=BLOCK, dtype="int16", channels=1,
                                           device=self.output_device, callback=self._cb_out, latency="low")
             self.in_latency = float(self.in_stream.latency)
         self.out_latency = float(self.stream.latency)
@@ -437,21 +431,13 @@ class AudioIO:
         """Schreibt den Block auf die Lautsprecher und gibt zurück, was (als Mono) zu hören ist."""
         if len(out):
             self.out_level = min(1.0, float(np.sqrt(np.mean(np.square(out.astype(np.float32) / 32768.0)))) * 6.0)
-        heard = out
-        if self.fx is not None and outdata.shape[1] > 1:
-            stereo = np.clip(self.fx.process(out.astype(np.float32) / 32768.0), -1.0, 1.0)
-            pcm = (stereo * 32767.0).astype(np.int16)
-            heard = ((pcm[:, 0].astype(np.int32) + pcm[:, 1]) // 2).astype(np.int16)  # Referenz für die Echounterdrückung
-            if not self.mute_output:
-                outdata[:, :2] = pcm
-                return heard
         if self.mute_output:
             outdata.fill(0)
         else:
             outdata[:, 0] = out
             if outdata.shape[1] > 1:
                 outdata[:, 1] = out
-        return heard
+        return out
 
     def _cb_in(self, indata, frames, time_info, status) -> None:
         self._q.put(("in", time.monotonic(), indata[:, 0].copy()))

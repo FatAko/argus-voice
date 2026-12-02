@@ -17,14 +17,9 @@ class FakeVoice:
     def __init__(self, delay: float = 0.0):
         self.delay = delay
         self.texts: list[str] = []
-        self.firsts: list[bool] = []
 
-    def rate_for(self, lang):
-        return RATE
-
-    def stream(self, text, lang, stop=None, first=True):
+    def stream(self, text, lang, stop=None):
         self.texts.append(text)
-        self.firsts.append(first)
         time.sleep(self.delay)
         for _ in range(3):
             yield np.full(2400, 0.1, dtype=np.float32)
@@ -149,25 +144,6 @@ def test_clause_piece_gets_short_pause():
     silences = [len(p) for p in audio.parts if not np.any(p)]
     assert silences[0] == int(0.08 * RATE)  # nach dem Halbsatz nur eine Atempause
     assert silences[1] == int(0.22 * RATE)  # nach dem Satz die normale Pause
-    sp.close()
-
-
-def test_marker_only_when_buffer_runs_low():
-    sp, audio, voice, done = make()
-    audio.buffered_seconds = 3.0  # die Stimme ist gut im Vorlauf
-    sp.begin("t7", kind="turn", lang="de")
-    sp.feed("t7", "Erster Satz ist hier. Zweiter Satz folgt. Dritter Satz kommt.")
-    sp.end("t7")
-    assert done.wait(5)
-    assert voice.firsts == [True, False, False]
-    sp.close()
-    sp, audio, voice, done = make()
-    audio.buffered_seconds = 0.0  # Puffer leer, etwa nach einer Werkzeugpause
-    sp.begin("t8", kind="turn", lang="de")
-    sp.feed("t8", "Erster Satz ist hier. Zweiter Satz folgt.")
-    sp.end("t8")
-    assert done.wait(5)
-    assert voice.firsts == [True, True]
     sp.close()
 
 

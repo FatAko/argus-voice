@@ -3,67 +3,6 @@ revision = 3
 requires-python = "==3.12.*"
 
 [[package]]
-name = "argus-voice-engine"
-version = "0.1.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "huggingface-hub" },
-    { name = "livekit" },
-    { name = "mlx" },
-    { name = "mlx-audio" },
-    { name = "num2words" },
-    { name = "numpy" },
-    { name = "onnxruntime" },
-    { name = "parakeet-mlx" },
-    { name = "ptts" },
-    { name = "sounddevice" },
-    { name = "soundfile" },
-    { name = "soxr" },
-    { name = "tokenizers" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "jiwer" },
-    { name = "librosa" },
-    { name = "praat-parselmouth" },
-    { name = "pyarrow" },
-    { name = "pytest" },
-    { name = "speechbrain" },
-    { name = "torch" },
-    { name = "torchaudio" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "huggingface-hub", specifier = ">=1.0" },
-    { name = "livekit", specifier = ">=1.0" },
-    { name = "mlx", specifier = "==0.32.4" },
-    { name = "mlx-audio", specifier = "==0.6.6" },
-    { name = "num2words", specifier = ">=0.5.14" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "onnxruntime", specifier = ">=1.20" },
-    { name = "parakeet-mlx", specifier = "==0.7.0" },
-    { name = "ptts", specifier = "==0.7.1" },
-    { name = "sounddevice", specifier = ">=0.5" },
-    { name = "soundfile", specifier = ">=0.13" },
-    { name = "soxr", specifier = ">=0.5" },
-    { name = "tokenizers", specifier = ">=0.20" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "jiwer", specifier = ">=3.0" },
-    { name = "librosa", specifier = ">=0.10" },
-    { name = "praat-parselmouth", specifier = ">=0.4" },
-    { name = "pyarrow", specifier = ">=15" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "speechbrain", specifier = ">=1.0" },
-    { name = "torch", specifier = ">=2.8" },
-    { name = "torchaudio", specifier = ">=2.8" },
-]
-
-[[package]]
 name = "aiofiles"
 version = "25.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -101,6 +40,65 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl", hash = "sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026", size = 134521, upload-time = "2026-11-01T11:20:05.59Z" },
+]
+
+[[package]]
+name = "argus-voice-engine"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "livekit" },
+    { name = "mlx" },
+    { name = "mlx-audio" },
+    { name = "num2words" },
+    { name = "numpy" },
+    { name = "onnxruntime" },
+    { name = "parakeet-mlx" },
+    { name = "sounddevice" },
+    { name = "soundfile" },
+    { name = "soxr" },
+    { name = "tokenizers" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "jiwer" },
+    { name = "librosa" },
+    { name = "praat-parselmouth" },
+    { name = "pyarrow" },
+    { name = "pytest" },
+    { name = "speechbrain" },
+    { name = "torch" },
+    { name = "torchaudio" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "huggingface-hub", specifier = ">=1.0" },
+    { name = "livekit", specifier = ">=1.0" },
+    { name = "mlx", specifier = "==0.32.4" },
+    { name = "mlx-audio", specifier = "==0.6.6" },
+    { name = "num2words", specifier = ">=0.5.14" },
+    { name = "numpy", specifier = ">=2.0" },
+    { name = "onnxruntime", specifier = ">=1.20" },
+    { name = "parakeet-mlx", specifier = "==0.7.0" },
+    { name = "sounddevice", specifier = ">=0.5" },
+    { name = "soundfile", specifier = ">=0.13" },
+    { name = "soxr", specifier = ">=0.5" },
+    { name = "tokenizers", specifier = ">=0.20" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "jiwer", specifier = ">=3.0" },
+    { name = "librosa", specifier = ">=0.10" },
+    { name = "praat-parselmouth", specifier = ">=0.4" },
+    { name = "pyarrow", specifier = ">=15" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "speechbrain", specifier = ">=1.0" },
+    { name = "torch", specifier = ">=2.8" },
+    { name = "torchaudio", specifier = ">=2.8" },
 ]
 
 [[package]]
@@ -1014,25 +1012,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/fc/1b/dcc64f358fcb51811b58ae40b3d28f820725f116d86487cc20bd4b130701/protobuf-7.36.2-cp310-abi3-win32.whl", hash = "sha256:912c1221170e16c08d1f086762f563dd61ff83c18b5fa6652952dfaded66f728", size = 442998, upload-time = "2026-09-17T20:07:55.826Z" },
     { url = "https://files.pythonhosted.org/packages/8a/55/b77bda4e5e5f5971fb51b07663694690e9afdb9402136c16a522bd621cad/protobuf-7.36.2-cp310-abi3-win_amd64.whl", hash = "sha256:a300819d441e078a5608c0d3c709796bb548136058fda017ae51d425b44fd353", size = 456514, upload-time = "2026-09-17T20:07:57.188Z" },
     { url = "https://files.pythonhosted.org/packages/e4/04/d52c7016b04b6c5108f26691f9d33ec82a9b65d041f1a9c771137693d618/protobuf-7.36.2-py3-none-any.whl", hash = "sha256:bdb3a345d48db958e6ce1f18e508beb0cc981d64f24088427549c866cd039f1e", size = 179806, upload-time = "2026-09-17T20:07:58.211Z" },
-]
-
-[[package]]
-name = "ptts"
-version = "0.7.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/79/a2/c7ca963f669efa99c23be1425af9bf64144fef75d724e315e295715d499a/ptts-0.7.1.tar.gz", hash = "sha256:79fddcc13d74e33fb94ad4fedbb30e45ce2d3ba0c2cf7dd4898d46c399e4bf81", size = 325511, upload-time = "2026-11-13T15:23:28.778Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ff/41/6afb9d4521efd55c8af01feebca052c99ed30bb43c9d186788c6f74aab27/ptts-0.7.1-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:24889bd3949e5e4052c9e2668efb98f10edacea60193ffb2dbda354d96829169", size = 6946466, upload-time = "2026-11-13T15:23:14.976Z" },
-    { url = "https://files.pythonhosted.org/packages/f0/e1/45c7c3f3a914e90791bdc95332f74ebba039c230cceda4ed35656db19d9a/ptts-0.7.1-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:97bebb4eb58835bec018861dc83d935832e8edba0ca2d2dd12d6f7dfa2442067", size = 6874603, upload-time = "2026-11-13T15:23:16.631Z" },
-    { url = "https://files.pythonhosted.org/packages/f6/6b/53805f746925ef5f5ea6fc29718bcf0084a193d055ea3e3569e97c0627b9/ptts-0.7.1-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:d6012027be3bc3a6a30b7db829a6a95b94b7ce010c4e3ea338d1c68690150a37", size = 6847687, upload-time = "2026-11-13T15:23:18.023Z" },
-    { url = "https://files.pythonhosted.org/packages/26/b7/4437d249f4c132b00f95307270635791345021468c2ef390abcfd4feb1ca/ptts-0.7.1-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:285a92ed714701b0517721dae615a99bfa08de63b37d2e86df3c4ee7222467a8", size = 7516635, upload-time = "2026-11-13T15:23:19.868Z" },
-    { url = "https://files.pythonhosted.org/packages/9f/6a/b87b2c9d38b4f8223f38abfbdd70d1c681b2c17af960181aa81e9cd903d5/ptts-0.7.1-cp39-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:9eaa7c837d3cf8096d6a9d46a3710346f8b81327c7ebefe6d0f7a627464cc888", size = 7023669, upload-time = "2026-11-13T15:23:22.019Z" },
-    { url = "https://files.pythonhosted.org/packages/4d/62/b30f6754f5de950084eeb2118c5d0bed2f3779cef08b482f168682ac1487/ptts-0.7.1-cp39-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:9e09bb7ce7c36377f51cdd7bd03922c1dc57cfcafd3b35856b1cae7443a5424a", size = 7545415, upload-time = "2026-11-13T15:23:23.464Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/a6/f21feda3f29c7a30734fe4161f23234f3de82fdee04adbc51142f887783b/ptts-0.7.1-cp39-abi3-win_amd64.whl", hash = "sha256:43cfa7e4268bbbaff1344a737286eebd596dd795176c1402a0f57b0d4a794c3c", size = 6900834, upload-time = "2026-11-13T15:23:25.316Z" },
-    { url = "https://files.pythonhosted.org/packages/84/5a/62a28fc206d438ea2d7ed0ec27fa3f77a1cc74557a95050171921aa6303c/ptts-0.7.1-cp39-abi3-win_arm64.whl", hash = "sha256:f531edc15a20c23bcc16c18288e64e9018b225383cd3d146405a797bc60ce60a", size = 6608077, upload-time = "2026-11-13T15:23:27.41Z" },
 ]
 
 [[package]]

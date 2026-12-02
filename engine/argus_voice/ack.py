@@ -242,4 +242,4 @@ class Acknowledger:
         return audio if audio is not None and len(audio) else None
 
     def rate(self, lang: str) -> int:
-        return self.voice.rate_for(lang) if hasattr(self.voice, "rate_for") else self.voice.sample_rate
+        return self.voice.sample_rate

@@ -1,6 +1,14 @@
 {
   "name": "argus-voice",
   "owner": { "name": "Fatih Akoglan" },
-  "plugins": [ { "name": "argus-voice", "source": "./", "description": "Zweisprachiger Sprachmodus für Claude Code: Parakeet hört, eine lokale Stimme spricht" } ],
-  "description": "Sprachmodus für Claude Code: Deutsch und Englisch, lokal auf dem Mac"
+  "metadata": {
+    "description": "argus-voice: a local voice mode for Claude Code, in German and English."
+  },
+  "plugins": [
+    {
+      "name": "argus-voice",
+      "source": "./",
+      "description": "Talk with Claude Code in German or English: local speech recognition and the butler voice, the chosen model thinks."
+    }
+  ]
 }

@@ -135,7 +135,6 @@ class Speaker:
         self.max_seconds = max_seconds
         self.lang = lang  # Sprache des Gesprächs (letzte Äußerung des Nutzers)
         self.phrases = phrases  # vorberechnete Kurzsätze (Acknowledger), oder None
-        self.marker_below = 0.7  # Startmarke, wenn weniger Ton im Puffer steht (s); ohne Marke ~0,3–0,6 s bis zum Ton
         self.lock = threading.RLock()
         self.session: Session | None = None
         self.replies: dict[str, Reply] = {}
@@ -360,7 +359,6 @@ class Speaker:
     def _speak(self, reply: Reply, payload) -> None:
         own, clause, t_emit = True, False, time.monotonic()
         t_call = time.monotonic()
-        marker = False
         if isinstance(payload, Clip):
             sentence, chunks, rate = payload.text, [payload.audio[i:i + 2400] for i in range(0, len(payload.audio), 2400)], payload.rate
         else:
@@ -368,16 +366,12 @@ class Speaker:
             own = payload[2] if len(payload) > 2 else True
             clause = payload[3] if len(payload) > 3 else False
             t_emit = payload[4] if len(payload) > 4 else t_emit
-            rate = self.voice.rate_for(lang) if hasattr(self.voice, "rate_for") else self.rate
+            rate = self.rate
             cached = self.phrases.short_clip(sentence, lang) if self.phrases is not None else None
             if cached is not None:  # geprüfter Kurzsatz: sofort und ohne Risiko
                 chunks = [cached[i:i + 2400] for i in range(0, len(cached), 2400)]
             else:
-                # Startmarke (Ton ab dem ersten Rahmen), wenn man die Startzeit hört: beim ersten Satz einer Antwort und
-                # immer, wenn kaum noch Ton im Puffer ist (nach einer Werkzeugpause). Sonst entsteht der Satz, während
-                # der vorige noch läuft, und klingt ohne Marke etwas natürlicher.
-                marker = not reply.spoken_sentences or self.audio.buffered_seconds < self.marker_below
-                chunks = self.voice.stream(normalize(sentence, lang), lang, reply.cancel, first=marker)
+                chunks = self.voice.stream(normalize(sentence, lang), lang, reply.cancel)
         held: list[np.ndarray] = []
         started = False
         session = None
@@ -401,7 +395,7 @@ class Speaker:
                         reply.t_own_audible = t_hear
                     elif not own and reply.t_narr_audible is None:
                         reply.t_narr_audible = t_hear
-                    _timing(rid=reply.rid, kind=reply.kind, own=own, marker=marker, text=sentence[:60],
+                    _timing(rid=reply.rid, kind=reply.kind, own=own, text=sentence[:60],
                             queue_ms=round((t_call - t_emit) * 1000), first_chunk_ms=round((time.monotonic() - t_call) * 1000),
                             ahead_ms=round(ahead * 1000), t=round(time.monotonic(), 3))
                     if reply.first_start is None:

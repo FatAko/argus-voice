@@ -12,7 +12,7 @@
  * ganze Äußerung neu ein. Claudes Ton hält die Engine bis zur Bestätigung zurück. So kostet Geduld keine Antwortzeit.
  */
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, PluginOptions, Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { VoiceStatus, VoiceView } from '../types'
 
@@ -87,7 +87,6 @@ const TOOL_NAMES: Record<Lang, Record<string, string>> = {
 // zeigt, liegt in $.state (überlebt das Neuladen).
 type Pending = { resolve: (ok: boolean) => void }
 const S = {
-  opts: {} as PluginOptions,
   active: false,
   ready: false,
   sock: '',
@@ -107,11 +106,6 @@ const S = {
   lastLevel: 0,
   outbox: [] as Outgoing[],
   pumping: false,
-}
-
-function opt(name: string, fallback: string): string {
-  const v = S.opts[name]
-  return v === undefined || v === '' ? fallback : String(v)
 }
 
 function setView($: Dollar, patch: Partial<VoiceView>) {
@@ -167,6 +161,12 @@ async function homeDir($: Dollar) {
   return own ? own.replace(/^~(?=\/|$)/, home) : `${home}/.claude/argus-voice`
 }
 
+/** Language of the greeting until the user speaks: German on a German system, English otherwise. */
+async function startLanguage($: Dollar): Promise<Lang> {
+  const locale = (await $.env.get('LC_ALL')) || (await $.env.get('LC_MESSAGES')) || (await $.env.get('LANG')) || ''
+  return /^de([_.@-]|$)/i.test(locale) ? 'de' : 'en'
+}
+
 async function exists($: Dollar, path: string) {
   try {
     await $.fs.stat(path)
@@ -186,16 +186,10 @@ async function start($: Dollar): Promise<string> {
   S.active = true
   S.ready = false
   S.outbox.length = 0
-  S.lang = opt('language', 'de') === 'en' ? 'en' : 'de'
+  S.lang = await startLanguage($)
   S.sock = `/tmp/argus-voice-${Math.random().toString(36).slice(2, 10)}/engine.sock`
   await setView($, { ...VIEW0, status: 'loading', message: 'Modelle werden geladen …' })
   const argv = [py, '-m', 'argus_voice', 'serve', '--socket', S.sock, '--lang', S.lang]
-  for (const [key, flag] of [['voice_de', '--voice-de'], ['voice_en', '--voice-en'], ['input', '--input'], ['output', '--output']] as const) {
-    if (opt(key, '')) argv.push(flag, opt(key, ''))
-  }
-  if (S.opts.acknowledge === false) argv.push('--no-ack')
-  if (opt('backend', '')) argv.push('--backend', opt('backend', ''))
-  if (Number(opt('effect', '0')) > 0) argv.push('--effect', String(opt('effect', '0')))
   // Projektordner: Dateinamen darin erkennt Parakeet bevorzugt
   const project = await $.session.root().catch(() => '')
   if (project) argv.push('--project', project)
@@ -315,7 +309,7 @@ async function onEvent($: Dollar, ev: EngineEvent) {
         S.toldRules = true
         await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: RULES }] } }).catch(() => {})
       }
-      if (S.opts.greeting !== false) send($, '/say', { text: GREETING[S.lang], lang: S.lang })
+      send($, '/say', { text: GREETING[S.lang], lang: S.lang })
       $.ui.toast('Sprachmodus an: einfach lossprechen (Deutsch oder Englisch).')
       return
     }
@@ -473,9 +467,6 @@ async function setup($: Dollar): Promise<string> {
   await setView($, { message: 'Modelle werden geladen …' })
   let last = ''
   const argv = [`${home}/venv/bin/python`, '-m', 'argus_voice', 'setup']
-  for (const [key, flag] of [['voice_de', '--voice-de'], ['voice_en', '--voice-en'], ['backend', '--backend']] as const) {
-    if (opt(key, '')) argv.push(flag, opt(key, ''))
-  }
   const run = $.process.spawn({ argv, cwd: dir, env: { PYTHONPATH: dir } })
   for await (const { stream, text } of run) {
     if (stream !== 'stdout') continue
@@ -548,8 +539,7 @@ function band($: Dollar, e: RenderInput, v: VoiceView) {
 }
 
 // ------------------------------------------------------------------------------ Hooks
-export const register: Register = (on, options) => {
-  S.opts = options
+export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -620,10 +610,9 @@ export const register: Register = (on, options) => {
       return yield* next(e)
     }
     S.lastStepAt = Date.now()
-    const effort = opt('effort', 'fast')
-    let step = e
-    if (effort === 'low' || effort === 'medium') step = { ...e, effort }
-    else if (effort === 'fast' && S.voiceTurn && e.index === 0) step = { ...e, effort: 'low' }
+    // The first step of a spoken request thinks briefly, so the answer starts sooner; later steps (after tools) think
+    // with the session's effort.
+    const step = S.voiceTurn && e.index === 0 ? { ...e, effort: 'low' as const } : e
     for await (const chunk of next(step)) {
       if (chunk.kind === 'text') send($, '/text', { turn: e.turnId, text: chunk.text })
       else if (chunk.kind === 'tool') send($, '/flush', { turn: e.turnId, tool: chunk.name })

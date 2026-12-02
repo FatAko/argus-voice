@@ -105,15 +105,21 @@ async function* none() {
   // keine Ereignisse
 }
 
-test('Standard: Startsprache Deutsch', async ($, on) => {
-  const { arg } = await startEngine($, on, none)
+test('a German system greets in German', async ($, on) => {
+  const { arg } = await startEngine($, on, none, { LANG: 'de_DE.UTF-8' })
   expect(arg('--lang')).toBe('de')
 })
 
-test('language en startet mit Englisch, backend wird durchgereicht', { options: { language: 'en', backend: 'zonos' } }, async ($, on) => {
-  const { arg } = await startEngine($, on, none)
+test('any other system greets in English', async ($, on) => {
+  const { arg } = await startEngine($, on, none, { LANG: 'en_US.UTF-8' })
   expect(arg('--lang')).toBe('en')
-  expect(arg('--backend')).toBe('zonos')
+})
+
+test('there is nothing to choose: no voice, backend or device reaches the engine', async ($, on) => {
+  const { serve } = await startEngine($, on, none, { LANG: 'de_DE.UTF-8' })
+  for (const flag of ['--voice-de', '--voice-en', '--backend', '--input', '--output', '--effect', '--no-ack']) {
+    expect(serve()).not.toContain(flag)
+  }
 })
 
 test('Messlauf (ARGUS_VOICE_INJECT=1): Audio einspeisen, Lautsprecher stumm', async ($, on) => {

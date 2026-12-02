@@ -1,35 +1,39 @@
-"""Die Stimme: Text in Ton, Satz für Satz im Strom, je Satz in seiner Sprache (Deutsch oder Englisch).
+"""The voice: text in, sound out, sentence by sentence, in German or English.
 
-Schnittstelle für die Sprachausgabe (``speech.Speaker``):
+One model speaks both languages: Qwen3-TTS 0.6B (Apache-2.0, Qwen team, Alibaba), as the 4-bit MLX conversion
+``mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit``, on the Apple GPU. Its timbre is the butler: a 7-second synthetic voice
+prompt (``models/butler.wav``, designed with Qwen3-TTS VoiceDesign from a description, not a recording of a person).
+Only the prompt's speaker embedding is used, computed once at start; that is why the first sound comes early
+(measured on an M1 Pro: 0.13-0.14 s, 2.3-2.4 times real time).
 
-    voice.sample_rate                 Abtastrate des gelieferten Tons
-    voice.stream(text, lang, stop)    liefert float32-Stücke, ohne Stille am Anfang, auf festen Sprachpegel gebracht
-    voice.name                        für Anzeige und Messprotokoll
+Interface for the speech output (``speech.Speaker``):
 
-Backend ist Phonon (Gradium, Nachfolger von Kyutai Pocket TTS) über Gradiums Rust-Laufzeit ``ptts``: ein
-40-Millionen-Parameter-Modell je Sprache, gemessen auf dem M1 Pro über Metal erstes Audiostück nach 7 ms, 20-fache
-Echtzeit, 0,3 GB. Je Sprache läuft ein eigenes Modell mit einer muttersprachlichen Stimme.
+    voice.sample_rate                 sample rate of the audio it yields
+    voice.stream(text, lang, stop)    float32 chunks, without leading silence, brought to a fixed speech level
+    voice.name                        for display and the measurement log
 """
 from __future__ import annotations
 
 import json
 import re
 import threading
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
 import numpy as np
 
-TARGET_DB = -21.0  # Sprachpegel (dBFS über die gesprochenen Abschnitte)
-_CAL_TEXT = {
+MODEL_ID = "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit"
+BUTLER = Path(__file__).resolve().parent.parent / "models" / "butler.wav"
+TARGET_DB = -21.0  # speech level (dBFS over the spoken parts)
+CALIBRATION_TEXT = {
     "de": "Guten Morgen. Ich prüfe kurz die Lautstärke meiner Stimme, damit alles gleich laut klingt.",
     "en": "Good morning. I am quickly checking the volume of my voice, so that everything sounds equally loud.",
 }
+_LANG_NAMES = {"de": "german", "en": "english"}
 
 
 def speech_level_db(audio: np.ndarray, frame: int = 480) -> float | None:
-    """Pegel der gesprochenen Abschnitte in dBFS (Pausen zählen nicht mit)."""
+    """Level of the spoken parts in dBFS (pauses do not count)."""
     n = len(audio) // frame * frame
     if n == 0:
         return None
@@ -42,9 +46,9 @@ def speech_level_db(audio: np.ndarray, frame: int = 480) -> float | None:
 
 def gate_leading_silence(chunks: Iterator[np.ndarray], rate: int, keep_ms: float = 15.0,
                          floor: float = 0.004) -> Iterator[np.ndarray]:
-    """Gibt Ton laufend weiter, lässt aber die Stille vor dem ersten Laut weg (bis auf ``keep_ms`` Vorlauf).
+    """Passes audio on as it comes, but drops the silence before the first sound (except ``keep_ms`` of lead-in).
 
-    Pausen innerhalb des Satzes bleiben unangetastet: Sie gehören zur Satzmelodie.
+    Pauses inside the sentence are left alone: they belong to its melody.
     """
     started = False
     keep = int(rate * keep_ms / 1000)
@@ -64,11 +68,11 @@ def gate_leading_silence(chunks: Iterator[np.ndarray], rate: int, keep_ms: float
 
 def trim_trailing_silence(chunks: Iterator[np.ndarray], rate: int, floor: float = 0.004, keep_ms: float = 40.0,
                           max_inner_ms: float = 700.0) -> Iterator[np.ndarray]:
-    """Gibt Ton laufend weiter, hält aber leise Abschnitte zurück, bis klar ist, ob danach noch etwas kommt.
+    """Passes audio on as it comes, but holds quiet stretches back until it is clear whether more sound follows.
 
-    Folgt wieder Lautes, kommt die Pause unverändert (bis ``max_inner_ms``, längere werden gekürzt): Pausen im Satz
-    gehören zur Satzmelodie. Endet der Ton, fällt die Stille am Ende weg (bis auf ``keep_ms``, ausgeblendet). Die
-    Pausen zwischen Sätzen setzt die Sprachausgabe selbst.
+    If something loud follows, the pause comes out unchanged (up to ``max_inner_ms``; longer ones are shortened):
+    pauses inside a sentence belong to its melody. When the audio ends, the trailing silence is dropped (except
+    ``keep_ms``, faded out). The pauses between sentences are set by the speech output itself.
     """
     held = np.zeros(0, dtype=np.float32)
     keep = int(rate * keep_ms / 1000)
@@ -93,96 +97,94 @@ def trim_trailing_silence(chunks: Iterator[np.ndarray], rate: int, floor: float 
             yield tail
 
 
-@dataclass
-class VoiceSpec:
-    lang: str  # 'de' oder 'en'
-    model: str  # z. B. hf://gradium/phonon-40m-de
-    voice: str  # Katalogname (Annika) oder Pfad zu einer .safetensors-Stimme
-    temperature: float = 0.3
-    conditions: dict | None = None  # z. B. {"duration_delta": -0.1} für etwas schneller
-
-
-class PhononVoice:
-    """Phonon über ``ptts``: je Sprache ein Modell und eine Stimme."""
+class Voice:
+    """Qwen3-TTS with the butler's timbre, for German and English."""
 
     sample_rate = 24000
 
-    def __init__(self, specs: list[VoiceSpec], device: str = "metal", state_dir: Path | None = None,
-                 gain_db: float = 0.0):
-        import ptts
+    def __init__(self, prompt: Path = BUTLER, repo: str = MODEL_ID, temperature: float = 0.6,
+                 interval_s: float = 0.3, state_dir: Path | None = None):
+        import mlx.core as mx
+        import soundfile as sf
+        import soxr
+        from mlx_audio.tts.utils import load
 
-        self._ptts = ptts
-        self.specs = {s.lang: s for s in specs}
-        self.models: dict[str, object] = {}
-        self.voice_names: dict[str, str] = {}
-        self._locks: dict[str, threading.Lock] = {}
-        for s in specs:
-            tts = ptts.TTS(s.model, device=device, lang=s.lang, temperature=s.temperature,
-                           conditions=s.conditions or None)
-            name = s.voice
-            if s.voice.endswith(".safetensors"):
-                tts.add_voice("stimme", s.voice)
-                name = "stimme"
-            self.models[s.lang] = tts
-            self.voice_names[s.lang] = name
-            self._locks[s.lang] = threading.Lock()
-        self.device = device
+        if not prompt.exists():
+            raise FileNotFoundError(f"voice prompt missing: {prompt}")
+        self.prompt = prompt
+        self.repo = repo
+        self.temperature = temperature
+        self.interval_s = interval_s
         self.state_dir = state_dir
-        self.gain_db = gain_db
-        self.gains: dict[str, float] = {lang: 1.0 for lang in self.models}
-        for lang in self.models:  # Aufwärmen und Pegel einmessen
+        self._lock = threading.Lock()
+        self.model = load(repo)
+        audio, sr = sf.read(str(prompt), dtype="float32")
+        if audio.ndim > 1:
+            audio = audio[:, 0]
+        if sr != self.sample_rate:
+            audio = soxr.resample(audio, sr, self.sample_rate)
+        self._ref_audio = mx.array(audio)
+        self._embedding = self.model.extract_speaker_embedding(self._ref_audio)
+        mx.eval(self._embedding)
+        self._extract = self.model.extract_speaker_embedding
+        self.gains: dict[str, float] = {}
+        for lang in self.languages():  # warm up, and match the level of every language to the target
             for _ in self._raw("Hallo." if lang == "de" else "Hello.", lang, None):
                 pass
-            self.gains[lang] = self._calibrate(lang)
+            level = self._level(lang)
+            self.gains[lang] = 1.0 if level is None else float(np.clip(10 ** ((TARGET_DB - level) / 20), 0.25, 4.0))
 
     @property
     def name(self) -> str:
-        parts = [f"{lang}: {Path(s.model).name} / {Path(s.voice).stem}" for lang, s in self.specs.items()]
-        return "Phonon (" + ", ".join(parts) + ")"
+        return f"Qwen3-TTS 0.6B ({self.prompt.stem})"
 
     def languages(self) -> list[str]:
-        return list(self.models)
+        return ["de", "en"]
 
-    def _calibrate(self, lang: str) -> float:
-        key = f"phonon/{self.specs[lang].model}/{self.specs[lang].voice}"
-        cache_file = (self.state_dir / "pegel.json") if self.state_dir else None
-        cache = {}
+    def _level(self, lang: str) -> float | None:
+        """Speech level of a calibration sentence, measured once and kept in the state folder."""
+        key = f"qwen/{self.repo}/{self.prompt.name}/{int(self.prompt.stat().st_mtime)}/t{self.temperature}/{lang}"
+        cache_file = (self.state_dir / "levels.json") if self.state_dir else None
+        cache: dict = {}
         if cache_file and cache_file.exists():
             try:
                 cache = json.loads(cache_file.read_text(encoding="utf-8"))
             except Exception:
                 cache = {}
-        level = cache.get(key)
-        if level is None:
-            audio = np.concatenate(list(self._raw(_CAL_TEXT[lang], lang, None)) or [np.zeros(1, np.float32)])
-            level = speech_level_db(audio)
-            if level is not None and cache_file:
-                cache[key] = round(level, 2)
-                try:
-                    cache_file.parent.mkdir(parents=True, exist_ok=True)
-                    cache_file.write_text(json.dumps(cache, indent=1), encoding="utf-8")
-                except OSError:
-                    pass
-        if level is None:
-            return 1.0
-        return float(np.clip(10 ** ((TARGET_DB + self.gain_db - level) / 20), 0.25, 4.0))
+        if key in cache:
+            return cache[key]
+        parts = list(self._raw(CALIBRATION_TEXT.get(lang, CALIBRATION_TEXT["en"]), lang, None))
+        level = speech_level_db(np.concatenate(parts)) if parts else None
+        if level is not None and cache_file:
+            cache[key] = round(level, 2)
+            try:
+                cache_file.parent.mkdir(parents=True, exist_ok=True)
+                cache_file.write_text(json.dumps(cache, indent=1), encoding="utf-8")
+            except OSError:
+                pass
+        return level
 
     def _raw(self, text: str, lang: str, stop: threading.Event | None) -> Iterator[np.ndarray]:
-        tts = self.models[lang]
-        with self._locks[lang]:
-            with tts.stream(text, voice=self.voice_names[lang]) as audio:
-                for chunk in audio:
+        with self._lock:
+            # the embedding computed once at start instead of extracting it from the prompt again for every sentence
+            self.model.extract_speaker_embedding = lambda *a, **k: self._embedding
+            try:
+                for res in self.model.generate(text=text, ref_audio=self._ref_audio, lang_code=_LANG_NAMES.get(lang, lang),
+                                               temperature=self.temperature, stream=True,
+                                               streaming_interval=self.interval_s):
                     if stop is not None and stop.is_set():
                         return
-                    yield np.asarray(chunk, dtype=np.float32).reshape(-1)
+                    yield np.asarray(res.audio, dtype=np.float32).reshape(-1)
+            finally:
+                self.model.extract_speaker_embedding = self._extract
 
-    def stream(self, text: str, lang: str, stop: threading.Event | None = None, first: bool = True) -> Iterator[np.ndarray]:
-        """24-kHz-Ton für ``text`` in Sprache ``lang`` (fällt auf die erste geladene Sprache zurück)."""
+    def stream(self, text: str, lang: str, stop: threading.Event | None = None) -> Iterator[np.ndarray]:
+        """Audio for ``text`` in language ``lang`` (``de`` or ``en``), chunk by chunk as it is generated."""
         text = text.strip()
         if not re.search(r"\w", text):
             return
-        if lang not in self.models:
-            lang = next(iter(self.models))
+        if lang not in self.gains:
+            lang = "de"
         gain = self.gains.get(lang, 1.0)
         audio = trim_trailing_silence(gate_leading_silence(self._raw(text, lang, stop), self.sample_rate), self.sample_rate)
         for chunk in audio:
@@ -191,36 +193,3 @@ class PhononVoice:
     def synthesize(self, text: str, lang: str) -> np.ndarray:
         parts = list(self.stream(text, lang))
         return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
-
-
-class VoiceRouter:
-    """Je Sprache ein eigenes Backend (z. B. Deutsch: ZONOS3, Englisch: Phonon), nach außen eine Stimme.
-
-    Jedes Backend liefert Ton in seiner Abtastrate; ``rate_for(lang)`` sagt der Sprachausgabe, welche das ist.
-    """
-
-    def __init__(self, voices: dict[str, object]):
-        self.voices = voices
-
-    @property
-    def sample_rate(self) -> int:  # Standard (für Quittungen, die ihre Rate selbst mitbringen, unerheblich)
-        return next(iter(self.voices.values())).sample_rate
-
-    def rate_for(self, lang: str) -> int:
-        return self._pick(lang).sample_rate
-
-    def _pick(self, lang: str):
-        return self.voices.get(lang) or next(iter(self.voices.values()))
-
-    @property
-    def name(self) -> str:
-        return " + ".join(f"{lang}: {v.name}" for lang, v in self.voices.items())
-
-    def languages(self) -> list[str]:
-        return list(self.voices)
-
-    def stream(self, text: str, lang: str, stop: threading.Event | None = None, first: bool = True) -> Iterator[np.ndarray]:
-        return self._pick(lang).stream(text, lang, stop, first)
-
-    def synthesize(self, text: str, lang: str) -> np.ndarray:
-        return self._pick(lang).synthesize(text, lang)
