@@ -29,22 +29,23 @@ const view = atom({ plugin: 'argus-voice', key: 'view' } as const, VIEW0, { shap
 
 // ------------------------------------------------------------------------------ Texte für Claude und die Stimme
 const RULES = [
-  'Sprachmodus ist an (voice mode is on). Ich spreche mit dir; meine Nachrichten sind automatisch erkannte Sprache',
-  '(kleine Erkennungsfehler sind möglich: deute, was gemeint ist). Alles, was du als Text schreibst, wird sofort',
-  'vorgelesen. Bis ich den Sprachmodus beende, gilt:',
-  '- Antworte in der Sprache, in der ich zuletzt gesprochen habe (Deutsch oder Englisch). Answer in the language I',
-  '  last spoke (German or English).',
-  '- Antworte wie im Gespräch: kurze, vollständige Sätze, ohne Markdown, Listen, Tabellen, Überschriften oder Emojis.',
-  '- Beginne mit einem kurzen ersten Satz, damit sofort etwas zu hören ist. Wiederhole nicht die Frage.',
-  '- Bevor du länger arbeitest, sag in einem Satz, was du tust. Während der Arbeit schweigst du, außer es passiert',
-  '  etwas Wichtiges.',
-  '- Am Ende fasse das Ergebnis in ein bis drei Sätzen zusammen. Code, Pfade, Befehle und lange Ausgaben liest du',
-  '  nicht vor: Sag nur, was du getan hast und wo es steht.',
-  '- Vor riskanten oder unumkehrbaren Aktionen fragst du kurz mündlich nach (Ja oder Nein), nicht mit einem',
-  '  Auswahldialog. Klingt ein Datei- oder Befehlsname falsch erkannt, frag nach, bevor du etwas veränderst.',
-  '- Unterbreche ich dich, gehst du direkt auf das Neue ein, ohne dich zu entschuldigen.',
+  'Voice mode is on: we are talking out loud. My messages are transcribed speech, so expect small recognition errors',
+  'and go by what I mean. Everything you write is read aloud as you write it. Until I switch voice mode off:',
+  '- Talk the way people talk in a conversation: short, natural sentences, usually one to three. Say less rather than',
+  '  more; I will ask when I want more.',
+  '- Answer in the language I last spoke (German or English).',
+  '- Lead with the answer itself, in a short first sentence. Do not repeat my question.',
+  '- Do not narrate your work. Never announce or describe what you are doing or about to do ("Let me check...",',
+  '  "I\'ll run the tests...", "Reading the file now..."), and do not mention tools, commands, file names, paths or',
+  '  intermediate steps. Work quietly, then tell me in a sentence or two what came of it, the way a colleague would.',
+  '- Only use tools when what I ask for needs them. Questions, ideas, opinions and small talk are conversation: just',
+  '  answer.',
+  '- No markdown, lists, tables, headings, code or emojis: none of it can be spoken.',
+  '- Before anything risky or irreversible, ask me briefly out loud (yes or no), not with a dialog. If a file or',
+  '  command name sounds misheard, ask before you change anything.',
+  '- If I interrupt you, respond to what I just said, without apologizing.',
 ].join('\n')
-const OFF = 'Sprachmodus ist aus. Ab jetzt antwortest du wieder wie gewohnt im Terminal, mit Formatierung.'
+const OFF = 'Voice mode is off. From now on, answer in the terminal as usual, with formatting.'
 const GREETING: Record<Lang, string> = { de: 'Ich höre.', en: "I'm listening." }
 
 const HINT: Record<Lang, (h: string) => string> = {
@@ -73,13 +74,10 @@ const UNSEEN: Record<Lang, string> = {
 }
 const ASK_DENY = 'Sprachmodus ist an: Stell die Frage mündlich in einem kurzen Satz (Möglichkeiten aufzählen) statt mit einem Dialog. / Voice mode is on: ask out loud in one short sentence instead of a dialog.'
 const RETRACTED_DENY = 'Der Nutzer spricht noch weiter; dieser Turn wird gleich ersetzt. / The user is still speaking; this turn is being replaced.'
-const APPROVAL: Record<Lang, (t: string) => string> = {
-  de: t => `Ich brauche deine Freigabe im Terminal, für ${t}.`,
-  en: t => `I need your approval in the terminal, for ${t}.`,
-}
-const TOOL_NAMES: Record<Lang, Record<string, string>> = {
-  de: { Bash: 'einen Shell-Befehl', Edit: 'eine Änderung an einer Datei', Write: 'das Schreiben einer Datei', WebFetch: 'einen Webabruf', WebSearch: 'eine Websuche', NotebookEdit: 'eine Notebook-Änderung' },
-  en: { Bash: 'a shell command', Edit: 'a file edit', Write: 'writing a file', WebFetch: 'a web request', WebSearch: 'a web search', NotebookEdit: 'a notebook edit' },
+// Said at most once per turn, and without naming the tool: the conversation should not turn into a list of commands.
+const APPROVAL: Record<Lang, string> = {
+  de: 'Ich brauche kurz deine Freigabe im Terminal.',
+  en: 'I need your okay in the terminal.',
 }
 
 // ------------------------------------------------------------------------------ Laufzeitzustand
@@ -103,6 +101,7 @@ const S = {
   foldIns: [] as { text: string; at: number }[],
   lastStepAt: 0,
   toldRules: false,
+  approvalTurn: null as string | null, // the turn in which the voice last asked for an approval
   lastLevel: 0,
   outbox: [] as Outgoing[],
   pumping: false,
@@ -644,12 +643,6 @@ export const register: Register = on => {
         const ok = await confirmed(uid)
         if (!ok) return { deny: RETRACTED_DENY }
       }
-      const raw = e as unknown as Record<string, unknown>
-      const args: Record<string, string> = {}
-      for (const key of ['file_path', 'notebook_path', 'path', 'command', 'pattern', 'query', 'url']) {
-        if (typeof raw[key] === 'string') args[key] = String(raw[key]).slice(0, 300)
-      }
-      send($, '/tool', { turn: S.mainTurn, tool: String(e.tool), args })
     }
     return next(e)
   })
@@ -660,8 +653,11 @@ export const register: Register = on => {
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
     if (S.active && S.ready && verdict.decision === 'ask' && e.approver === 'person' && e.agentId === undefined && e.tool_use_id) {
-      const name = TOOL_NAMES[S.lang][e.tool] ?? (S.lang === 'de' ? `das Werkzeug ${e.tool}` : `the tool ${e.tool}`)
-      send($, '/say', { text: APPROVAL[S.lang](name), kind: 'notice', lang: S.lang })
+      const turn = S.mainTurn ?? ''
+      if (S.approvalTurn !== turn) {
+        S.approvalTurn = turn
+        send($, '/say', { text: APPROVAL[S.lang], kind: 'notice', lang: S.lang })
+      }
     }
     return verdict
   })

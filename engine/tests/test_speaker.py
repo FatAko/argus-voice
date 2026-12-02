@@ -70,31 +70,15 @@ def make(delay=0.0):
     return Speaker(audio, voice, on_event=on_event, lang="de"), audio, voice, done
 
 
-def test_narration_is_not_claudes_first_words():
-    sp, audio, voice, done = make()
-    r = sp.begin("t1", kind="turn", lang="de")
-    sp.narrate("t1", "Ich lese die README.")
-    time.sleep(0.05)
-    sp.feed("t1", "Die README beschreibt eine Einkaufsliste.")
-    sp.end("t1")
-    assert done.wait(5)
-    assert r.t_narr_audible is not None and r.t_own_audible is not None
-    assert r.t_narr_audible < r.t_own_audible
-    assert r.t_first_own_text is not None and r.t_first_own_text > r.t_first_text
-    assert r.t_first_own_sentence >= r.t_first_own_text
-    assert r.spoken_sentences[0].startswith("Ich lese")
-    sp.close()
-
-
-def test_without_narration_own_equals_first():
+def test_latency_marks_follow_the_first_words():
     sp, audio, voice, done = make()
     r = sp.begin("t2", kind="turn", lang="de")
+    sp.feed("t2", " ")  # whitespace alone is not the first text
     sp.feed("t2", "Canberra ist die Hauptstadt.")
     sp.end("t2")
     assert done.wait(5)
-    assert r.t_narr_audible is None
-    assert r.t_own_audible is not None
-    assert abs(r.t_first_own_text - r.t_first_text) < 0.001
+    assert r.t_first_text is not None
+    assert r.t_first_text <= r.t_first_sentence <= r.t_first_audible
     sp.close()
 
 

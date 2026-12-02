@@ -21,7 +21,6 @@ from pathlib import Path
 import numpy as np
 
 from .listen import ListenConfig, Listener, Utterance
-from .narrate import tool_phrase
 from .speech import Clip, Speaker
 from .turn import is_stop_command
 
@@ -86,8 +85,6 @@ class Engine:
         self.first_sound: dict[int, float] = {}  # Äußerung -> erster Ton (Quittung, Ansage oder Antwort)
         self.ack_sound: dict[int, float] = {}  # Äußerung -> Beginn der Quittung
         self.ack_utt: dict[str, int] = {}  # Antwort-Id der Quittung -> Äußerung
-        self._last_narration = ("", 0.0)
-        self._turn_spoke: dict[str, float] = {}
         self._state = ""
         self._stopped = threading.Event()
         self._warned_mic = False
@@ -263,12 +260,10 @@ class Engine:
             "zeit": time.strftime("%Y-%m-%d %H:%M:%S"), "turn": reply.rid, "nutzer": utt.text, "sprache": utt.lang,
             "status": utt.status, "antwort": " ".join(reply.spoken_sentences)[:500],
             "ende_bis_entscheidung_ms": ms(utt.t_end, utt.t_commit), "entscheidung_bis_turn_ms": ms(utt.t_commit, m.get("t_turn")),
-            # Claudes eigene Worte; Werkzeug-Ansagen der Engine stehen getrennt unter ansage_ms
-            "turn_bis_erster_text_ms": ms(m.get("t_turn"), reply.t_first_own_text),
-            "erster_text_bis_satz_ms": ms(reply.t_first_own_text, reply.t_first_own_sentence),
-            "satz_bis_ton_ms": ms(reply.t_first_own_sentence, reply.t_own_audible),
-            "latenz_ms": ms(utt.t_end, reply.t_own_audible),
-            "ansage_ms": ms(utt.t_end, reply.t_narr_audible),
+            "turn_bis_erster_text_ms": ms(m.get("t_turn"), reply.t_first_text),
+            "erster_text_bis_satz_ms": ms(reply.t_first_text, reply.t_first_sentence),
+            "satz_bis_ton_ms": ms(reply.t_first_sentence, reply.t_first_audible),
+            "latenz_ms": ms(utt.t_end, reply.t_first_audible),
             "erster_ton_ms": ms(utt.t_end, m.get("t_audio")),
             "erster_laut_ms": ms(utt.t_end, self.first_sound.get(utt.id)),
             "quittung_ms": ms(utt.t_end, self.ack_sound.get(utt.id)),
@@ -305,18 +300,13 @@ class Engine:
                 if uid is not None and uid in self.retracted:
                     self.speaker.cancel(turn)
             self.metrics[turn] = {"utterance": uid, "t_turn": time.monotonic()}
-            self._turn_spoke[turn] = 0.0
             return {"ok": True, "held": held, "reply": reply.rid}
         if path == "/text":
             turn = str(body["turn"])
             self.speaker.feed(turn, str(body.get("text", "")))
-            self._turn_spoke[turn] = time.monotonic()
             return {"ok": True}
         if path == "/flush":
             self.speaker.flush(str(body["turn"]))
-            return {"ok": True}
-        if path == "/tool":
-            self._narrate(str(body["turn"]), str(body.get("tool", "")), body.get("args") or {})
             return {"ok": True}
         if path == "/turn/end":
             turn = str(body["turn"])
@@ -353,26 +343,6 @@ class Engine:
             threading.Thread(target=lambda: (time.sleep(0.05), os.kill(os.getpid(), signal.SIGTERM)), daemon=True).start()
             return {"ok": True}
         return {"ok": False, "error": f"unbekannt: {path}"}
-
-    def _narrate(self, turn: str, tool: str, args: dict) -> None:
-        """Werkzeug-Ansage, wenn Claude in diesem Turn noch nichts gesagt hat oder seit 6 s schweigt."""
-        reply = self.speaker.replies.get(turn)
-        if reply is None or reply.cancel.is_set():
-            return
-        if self.listener.in_speech or self.listener.pending_text:
-            return  # der Mensch spricht gerade: nicht dazwischenreden
-        last = self._turn_spoke.get(turn, 0.0)
-        if reply.t_first_text is not None and time.monotonic() - last < 6.0:
-            return
-        phrase = tool_phrase(tool, args, reply.lang)
-        if not phrase:
-            return
-        prev, at = self._last_narration
-        if phrase == prev and time.monotonic() - at < 20.0:
-            return
-        self._last_narration = (phrase, time.monotonic())
-        self._turn_spoke[turn] = time.monotonic()
-        self.speaker.narrate(turn, phrase)
 
     def _refresh_terms(self) -> None:
         """Nach einem Turn können Dateien dazugekommen sein: Namen neu einlesen (höchstens alle 10 s)."""

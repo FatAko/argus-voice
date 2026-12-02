@@ -92,19 +92,6 @@ def clip_problem(audio: np.ndarray, rate: int, phrase: str, heard: str) -> str |
     return None
 
 
-def narration_phrases(lang: str) -> list[str]:
-    """Die festen Werkzeug-Ansagen (ohne Dateinamen) einer Sprache, für den geprüften Vorrat."""
-    from .narrate import P
-
-    i = 0 if lang == "de" else 1
-    seen: list[str] = []
-    for pair in P.values():
-        text = pair[i]
-        if "{" not in text and text not in seen:
-            seen.append(text)
-    return seen
-
-
 def phrase_key(text: str) -> str:
     return " ".join(re.findall(r"[a-zäöüß']+", text.lower()))
 
@@ -193,7 +180,7 @@ class Acknowledger:
     def _prepare(self) -> None:
         try:
             for lang in [l for l in PHRASES if l in getattr(self.voice, "languages", lambda: ["de", "en"])()]:
-                lists = list(PHRASES[lang].values()) + [SHORT_PHRASES.get(lang, []), narration_phrases(lang)]
+                lists = list(PHRASES[lang].values()) + [SHORT_PHRASES.get(lang, [])]
                 for phrases in lists:
                     for phrase in phrases:
                         if (lang, phrase) in self.clips:

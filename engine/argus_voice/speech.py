@@ -87,7 +87,7 @@ def _timing(**row) -> None:
 @dataclass
 class Reply:
     rid: str
-    kind: str  # "turn" | "say" | "ack" | "narration" | "notice"
+    kind: str  # "turn" | "say" | "ack" | "notice"
     lang: str = "de"
     held: bool = False
     t_ref: float | None = None  # Sprechende der Äußerung, auf die geantwortet wird (für die Latenz)
@@ -99,12 +99,7 @@ class Reply:
     t_first_sentence: float | None = None
     t_first_enqueue: float | None = None
     t_audible: float | None = None  # wann der erste Ton hörbar wird (Einreihen + Puffer davor + Ausgabelatenz)
-    # Claudes eigene Worte getrennt von Werkzeug-Ansagen der Engine (für ehrliche Latenzmessung)
-    t_first_own_text: float | None = None
-    t_first_own_sentence: float | None = None
-    t_own_audible: float | None = None
-    t_narr_audible: float | None = None
-    narrating: bool = False
+    t_first_audible: float | None = None  # when the first sentence becomes audible (set once, for the latency)
     first_start: float | None = None
     text_done: bool = False
     full_text: str = ""
@@ -238,10 +233,8 @@ class Speaker:
         reply = self.replies.get(rid)
         if reply is None or reply.cancel.is_set() or reply.text_done:
             return
-        if reply.t_first_text is None:
+        if reply.t_first_text is None and text.strip():
             reply.t_first_text = time.monotonic()
-        if not reply.narrating and reply.t_first_own_text is None and text.strip():
-            reply.t_first_own_text = time.monotonic()
         if _TIMING_LOG:
             _timing(ev="text", rid=rid, n=len(text), text=text[:30], t=round(time.monotonic(), 3))
         reply.full_text += text
@@ -268,18 +261,6 @@ class Speaker:
         reply.text_done = True
         self._q.put((reply, None))  # Endmarke
 
-    def narrate(self, rid: str, phrase: str) -> None:
-        """Werkzeug-Ansage der Engine in Claudes Antwort einfügen (zählt nicht als Claudes eigene Worte)."""
-        reply = self.replies.get(rid)
-        if reply is None or reply.cancel.is_set():
-            return
-        reply.narrating = True
-        try:
-            self.feed(rid, " " + phrase + " ")
-            self.flush(rid)
-        finally:
-            reply.narrating = False
-
     def say(self, text: str, kind: str = "say", t_ref: float | None = None, lang: str | None = None) -> Reply:
         reply = self.begin(kind=kind, t_ref=t_ref, lang=lang)
         self.feed(reply.rid, text)
@@ -305,13 +286,10 @@ class Speaker:
             reply.t_first_sentence = time.monotonic()
         if _TIMING_LOG:
             _timing(ev="satz", rid=reply.rid, text=sentence[:40], t=round(time.monotonic(), 3))
-        own = not reply.narrating
-        if own and reply.t_first_own_sentence is None:
-            reply.t_first_own_sentence = time.monotonic()
         # vorgezogener erster Halbsatz („…ist Canberra,“): danach nur eine kurze Atempause, kein Satzende
         clause = sentence.rstrip().endswith((",", ";", ":", "–", "—"))
         reply.pending += 1
-        self._q.put((reply, (text, lang, own, clause, time.monotonic())))
+        self._q.put((reply, (text, lang, clause, time.monotonic())))
 
     def cancel(self, rid: str) -> None:
         """Eine Antwort abbrechen; hat sie schon Ton im Puffer, verstummt die Stimme sofort (Esc, Rückzug)."""
@@ -357,15 +335,12 @@ class Speaker:
                 reply.pending -= 1  # erst nach dem Sprechen: „speaking“ gilt auch, solange der Satz noch entsteht
 
     def _speak(self, reply: Reply, payload) -> None:
-        own, clause, t_emit = True, False, time.monotonic()
+        clause, t_emit = False, time.monotonic()
         t_call = time.monotonic()
         if isinstance(payload, Clip):
             sentence, chunks, rate = payload.text, [payload.audio[i:i + 2400] for i in range(0, len(payload.audio), 2400)], payload.rate
         else:
-            sentence, lang = payload[0], payload[1]
-            own = payload[2] if len(payload) > 2 else True
-            clause = payload[3] if len(payload) > 3 else False
-            t_emit = payload[4] if len(payload) > 4 else t_emit
+            sentence, lang, clause, t_emit = payload
             rate = self.rate
             cached = self.phrases.short_clip(sentence, lang) if self.phrases is not None else None
             if cached is not None:  # geprüfter Kurzsatz: sofort und ohne Risiko
@@ -391,11 +366,9 @@ class Speaker:
                         del session.sentences[:-40]
                     ahead = self.audio.buffered_seconds
                     t_hear = time.monotonic() + ahead + self.audio.out_latency
-                    if own and reply.t_own_audible is None:
-                        reply.t_own_audible = t_hear
-                    elif not own and reply.t_narr_audible is None:
-                        reply.t_narr_audible = t_hear
-                    _timing(rid=reply.rid, kind=reply.kind, own=own, text=sentence[:60],
+                    if reply.t_first_audible is None:
+                        reply.t_first_audible = t_hear
+                    _timing(rid=reply.rid, kind=reply.kind, text=sentence[:60],
                             queue_ms=round((t_call - t_emit) * 1000), first_chunk_ms=round((time.monotonic() - t_call) * 1000),
                             ahead_ms=round(ahead * 1000), t=round(time.monotonic(), 3))
                     if reply.first_start is None:
