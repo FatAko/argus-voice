@@ -265,6 +265,7 @@ class Engine:
             "first_sound_ms": ms(utt.t_end, self.first_sound.get(utt.id)),
             "ack_ms": ms(utt.t_end, self.ack_sound.get(utt.id)),
             "stt_ms": round(utt.stt_ms),
+            "tools": m.get("tools", 0),
         }
         self.events.emit("metrics", **row)
         if self.state_dir:
@@ -303,7 +304,10 @@ class Engine:
             self.speaker.feed(turn, str(body.get("text", "")))
             return {"ok": True}
         if path == "/flush":
-            self.speaker.flush(str(body["turn"]))
+            turn = str(body["turn"])
+            self.speaker.flush(turn)
+            if body.get("tool") and turn in self.metrics:  # the mod flushes before every tool call: count it
+                self.metrics[turn]["tools"] = self.metrics[turn].get("tools", 0) + 1
             return {"ok": True}
         if path == "/turn/end":
             turn = str(body["turn"])
