@@ -1,0 +1,29 @@
+{
+  "_info": "Testsätze für den Hörprüfstand. Je Eintrag derselbe Inhalt auf Deutsch und Englisch, bereits so geschrieben, wie die Stimme ihn bekommt (Zahlen ausgeschrieben, kein Markdown). Kategorien: kurz = Quittungen und kurze Antworten, erklaerung = mehrteilige Sätze, frage = Satzmelodie bei Fragen, gefuehl = Empathie und Betonung, technik = englische Fachwörter im deutschen Satz, zahl = Zahlen, Daten, Einheiten, lang = langer Satz für Satzmelodie und Atem.",
+  "saetze": [
+    {"id": "k01", "kat": "kurz", "de": "Ich höre.", "en": "I'm listening."},
+    {"id": "k02", "kat": "kurz", "de": "Okay, mach ich.", "en": "Okay, on it."},
+    {"id": "k03", "kat": "kurz", "de": "Einen Moment, ich schaue kurz nach.", "en": "One moment, let me check."},
+    {"id": "k04", "kat": "kurz", "de": "Ja, genau so habe ich es gemeint.", "en": "Yes, that's exactly what I meant."},
+    {"id": "e01", "kat": "erklaerung", "de": "Die Tests laufen durch, nur zwei schlagen fehl, und beide liegen im Modul für die Anmeldung.", "en": "The tests pass, only two fail, and both of them are in the login module."},
+    {"id": "e02", "kat": "erklaerung", "de": "Ein Rebase nimmt die Änderungen deines Zweigs und setzt sie nacheinander auf den aktuellen Stand. Dadurch bleibt die Geschichte gerade, aber jede Änderung bekommt eine neue Kennung.", "en": "A rebase takes the changes on your branch and replays them one by one on top of the current state. That keeps the history straight, but every change gets a new identifier."},
+    {"id": "e03", "kat": "erklaerung", "de": "Ich habe die Funktion umgeschrieben, damit sie nicht mehr bei jedem Aufruf die ganze Datei liest. Das spart bei großen Projekten ein paar Sekunden.", "en": "I rewrote the function so it no longer reads the whole file on every call. On large projects that saves a few seconds."},
+    {"id": "e04", "kat": "erklaerung", "de": "Der Fehler kam daher, dass zwei Prozesse gleichzeitig in dieselbe Datei geschrieben haben.", "en": "The bug happened because two processes were writing to the same file at the same time."},
+    {"id": "f01", "kat": "frage", "de": "Soll ich mir das genauer ansehen?", "en": "Should I take a closer look at that?"},
+    {"id": "f02", "kat": "frage", "de": "Meinst du die Datei im Hauptordner oder die im Unterordner für die Tests?", "en": "Do you mean the file in the main folder or the one in the test folder?"},
+    {"id": "f03", "kat": "frage", "de": "Wirklich? Das hätte ich nicht erwartet.", "en": "Really? I wouldn't have expected that."},
+    {"id": "f04", "kat": "frage", "de": "Wie soll die neue Funktion heißen?", "en": "What should the new function be called?"},
+    {"id": "g01", "kat": "gefuehl", "de": "Oh, das tut mir leid. Lass uns das gemeinsam in Ruhe anschauen.", "en": "Oh, I'm sorry about that. Let's take a calm look at it together."},
+    {"id": "g02", "kat": "gefuehl", "de": "Super, das hat geklappt! Alles ist grün.", "en": "Great, that worked! Everything is green."},
+    {"id": "g03", "kat": "gefuehl", "de": "Hm, das ist seltsam. Eigentlich sollte das funktionieren.", "en": "Hmm, that's strange. It should actually work."},
+    {"id": "t01", "kat": "technik", "de": "Ich habe den Pull Request geöffnet und den Build neu gestartet.", "en": "I opened the pull request and restarted the build."},
+    {"id": "t02", "kat": "technik", "de": "In der README steht, dass man vorher das Setup ausführen muss.", "en": "The README says you have to run the setup first."},
+    {"id": "t03", "kat": "technik", "de": "Der Branch heißt Feature Voice und ist schon auf dem Server.", "en": "The branch is called feature voice and it's already on the server."},
+    {"id": "z01", "kat": "zahl", "de": "Der Server läuft auf Port dreitausend, und die Antwortzeit liegt bei eins Komma zwei fünf Sekunden.", "en": "The server runs on port three thousand, and the response time is one point two five seconds."},
+    {"id": "z02", "kat": "zahl", "de": "Siebzehn Prozent von dreitausend Euro sind fünfhundertzehn Euro.", "en": "Seventeen percent of three thousand euros is five hundred and ten euros."},
+    {"id": "z03", "kat": "zahl", "de": "Das Release ist für den vierzehnten November um achtzehn Uhr siebenundfünfzig geplant.", "en": "The release is planned for November fourteenth at six fifty-seven in the evening."},
+    {"id": "l01", "kat": "lang", "de": "Wenn du magst, kann ich zuerst die Konfiguration aufräumen, danach die alten Tests anpassen und am Ende noch eine kurze Beschreibung schreiben, damit das Team weiß, was sich geändert hat.", "en": "If you like, I can first clean up the configuration, then update the old tests, and finally write a short description so the team knows what changed."},
+    {"id": "l02", "kat": "lang", "de": "Gern geschehen. Bis bald, und viel Erfolg mit dem Projekt!", "en": "You're welcome. See you soon, and good luck with the project!"},
+    {"id": "l03", "kat": "lang", "de": "Ich brauche deine Freigabe im Terminal, für einen Shell-Befehl.", "en": "I need your approval in the terminal, for a shell command."}
+  ]
+}

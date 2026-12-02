@@ -1,0 +1,96 @@
+{
+  "name": "agent-voice-2",
+  "version": "0.1.0",
+  "description": "Sprachmodus für Claude Code, zweisprachig (Deutsch und Englisch): Hören mit NVIDIA Parakeet, Sprechen mit Qwen3-TTS (eine Stimme, der Butler, für beide Sprachen), alles lokal; denken und handeln tut das per /model gewählte Modell.",
+  "author": {
+    "name": "Fatih Akoglan"
+  },
+  "license": "MIT",
+  "keywords": [
+    "voice",
+    "speech",
+    "parakeet",
+    "german",
+    "english",
+    "tts",
+    "stt"
+  ],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "language": {
+      "type": "string",
+      "title": "Startsprache",
+      "description": "Sprache für Begrüßung und Ansagen, bis du etwas sagst. Danach folgt alles der Sprache, in der du sprichst.",
+      "default": "de",
+      "options": [
+        "de",
+        "en"
+      ]
+    },
+    "voice_de": {
+      "type": "string",
+      "title": "Deutsche Stimme",
+      "description": "Leer = Butler (Qwen3-TTS). Andere: ZONOS3-Namen wie liesel, wolfgang; qwen:<pfad.wav> für eine eigene Aufnahme. Siehe docs/STIMME.md.",
+      "default": ""
+    },
+    "voice_en": {
+      "type": "string",
+      "title": "Englische Stimme",
+      "description": "Leer = Butler (Qwen3-TTS, dieselbe Stimme wie Deutsch). Phonon-Stimmen wie Spencer oder Hadley sind weiter wählbar. Siehe docs/STIMME.md.",
+      "default": ""
+    },
+    "effort": {
+      "type": "string",
+      "title": "Denkaufwand im Sprachmodus",
+      "description": "fast: der erste Schritt einer gesprochenen Anfrage denkt knapp, danach mit dem Aufwand der Sitzung. session: unverändert. low/medium: für alle Schritte.",
+      "default": "fast",
+      "options": [
+        "fast",
+        "session",
+        "low",
+        "medium"
+      ]
+    },
+    "acknowledge": {
+      "type": "boolean",
+      "title": "Sofort-Quittung",
+      "description": "Sofort hörbar quittieren (etwa \"Okay.\"), während Claude noch nachdenkt",
+      "default": true
+    },
+    "greeting": {
+      "type": "boolean",
+      "title": "Begrüßung",
+      "description": "Beim Einschalten kurz \"Ich höre.\" sagen",
+      "default": true
+    },
+    "input": {
+      "type": "string",
+      "title": "Mikrofon",
+      "description": "Name oder Teil des Namens; leer = Systemstandard",
+      "default": ""
+    },
+    "output": {
+      "type": "string",
+      "title": "Lautsprecher/Kopfhörer",
+      "description": "Name oder Teil des Namens; leer = Systemstandard",
+      "default": ""
+    },
+    "effect": {
+      "type": "string",
+      "title": "Computerstimme",
+      "description": "Klangeffekt wie in Argus (gedoppelt, breites Stereo): 0 = aus, 0.5 = leicht, 1 = wie in Argus",
+      "default": "0"
+    },
+    "backend": {
+      "type": "string",
+      "title": "Stimm-Backend",
+      "description": "Standard: mixed (Butler/Qwen3-TTS für beide Sprachen; mit eigener Stimmwahl Deutsch ZONOS3, Englisch Phonon). phonon: Gradium Phonon für beide Sprachen. zonos: Zyphra ZONOS3-Mini für beide Sprachen.",
+      "default": "mixed",
+      "options": [
+        "mixed",
+        "phonon",
+        "zonos"
+      ]
+    }
+  }
+}

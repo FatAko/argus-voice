@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+engine/.venv
+.claude-plugin/types/
+node_modules/
+# Arbeitsmaterial: Plugin-API-Referenz. Die Kandidaten-Aufnahmen des Prüfstands (Hunderte MB) liegen unter
+# ~/.claude/agent-voice-v2 (bench/orte.py); im Repository nur die ausgewählten Hörproben (samples/vergleich, samples/neu).
+.ref/
+samples/kandidaten/
+samples/kandidaten-*/
+bench/hoertest/audio/
