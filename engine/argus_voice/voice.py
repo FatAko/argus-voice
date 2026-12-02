@@ -97,6 +97,16 @@ def trim_trailing_silence(chunks: Iterator[np.ndarray], rate: int, floor: float 
             yield tail
 
 
+def max_tokens(text: str) -> int:
+    """Upper bound for the speech tokens of one sentence (12.5 per second of audio).
+
+    Spoken text takes about one token per character; the bound allows more than twice that plus about 2.5 s. Without
+    it, a sentence the model fails to end runs on to the model's default limit of 2048 tokens: almost three minutes of
+    babble that would block the voice.
+    """
+    return 32 + 2 * len(text)
+
+
 class Voice:
     """Qwen3-TTS with the butler's timbre, for German and English."""
 
@@ -169,8 +179,9 @@ class Voice:
             # the embedding computed once at start instead of extracting it from the prompt again for every sentence
             self.model.extract_speaker_embedding = lambda *a, **k: self._embedding
             try:
-                for res in self.model.generate(text=text, ref_audio=self._ref_audio, lang_code=_LANG_NAMES.get(lang, lang),
-                                               temperature=self.temperature, stream=True,
+                for res in self.model.generate(text=text, ref_audio=self._ref_audio,
+                                               lang_code=_LANG_NAMES.get(lang, lang), temperature=self.temperature,
+                                               max_tokens=max_tokens(text), stream=True,
                                                streaming_interval=self.interval_s):
                     if stop is not None and stop.is_set():
                         return
@@ -186,7 +197,8 @@ class Voice:
         if lang not in self.gains:
             lang = "de"
         gain = self.gains.get(lang, 1.0)
-        audio = trim_trailing_silence(gate_leading_silence(self._raw(text, lang, stop), self.sample_rate), self.sample_rate)
+        audio = gate_leading_silence(self._raw(text, lang, stop), self.sample_rate)
+        audio = trim_trailing_silence(audio, self.sample_rate)
         for chunk in audio:
             yield np.clip(chunk * gain, -1.0, 1.0)
 

@@ -85,3 +85,11 @@ def test_words_close_accepts_known_confusions_only():
     assert not words_close("Ich höre alle.", "Ich höre.")  # appended
     assert not words_close("Ich komme mit.", "Ich committe.")  # word count
     assert not words_close("Gun and Fa.", "Gern.")
+
+
+def test_max_tokens_leaves_room_but_stops_runaways():
+    from argus_voice.voice import max_tokens
+
+    assert max_tokens("Ja.") * 0.08 >= 2.5  # 12.5 tokens per second: a single word may take two and a half seconds
+    assert max_tokens("x" * 220) == 472  # the longest sentence the splitter emits: about 38 s at most
+    assert max_tokens("x" * 220) < 2048  # far below the model's own limit
