@@ -205,16 +205,22 @@ class Acknowledger:
         if not self.enabled:
             return None
         if busy and not interrupted:
-            phrase = next(self._cycle[f"{lang}:noted"])
-            return phrase if len(self.clips.get((lang, phrase), ())) else None
+            return self._next_phrase(lang, "noted")
         kind = classify(text, lang)
         if kind is None:
             return None
         # if the model recently answered fast every time (under 0.9 s), an acknowledgement tends to get in the way
         if len(self.recent_latency) >= 3 and max(self.recent_latency[-3:]) < 0.9:
             return None
-        phrase = next(self._cycle[f"{lang}:{kind}"])
-        return phrase if len(self.clips.get((lang, phrase), ())) else None
+        return self._next_phrase(lang, kind)
+
+    def _next_phrase(self, lang: str, kind: str) -> str | None:
+        """The next phrase of a kind in turn that has a checked clip; phrases without one are skipped."""
+        for _ in range(len(PHRASES.get(lang, {}).get(kind, ()))):
+            phrase = next(self._cycle[f"{lang}:{kind}"])
+            if len(self.clips.get((lang, phrase), ())):
+                return phrase
+        return None
 
     def clip(self, phrase: str, lang: str) -> np.ndarray | None:
         return self.clips.get((lang, phrase))

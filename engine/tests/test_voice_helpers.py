@@ -93,3 +93,22 @@ def test_max_tokens_leaves_room_but_stops_runaways():
     assert max_tokens("Ja.") * 0.08 >= 2.5  # 12.5 tokens per second: a single word may take two and a half seconds
     assert max_tokens("x" * 220) == 472  # the longest sentence the splitter emits: about 38 s at most
     assert max_tokens("x" * 220) < 2048  # far below the model's own limit
+
+
+def test_acknowledgement_skips_phrases_without_a_checked_take():
+    import numpy as np
+
+    from argus_voice.ack import PHRASES, Acknowledger
+
+    ack = Acknowledger.__new__(Acknowledger)  # without the background thread that prepares the cache
+    ack.enabled = True
+    ack.recent_latency = []
+    ack._cycle = {f"en:{k}": __import__("itertools").cycle(v) for k, v in PHRASES["en"].items()}
+    clip = np.ones(100, dtype=np.float32)
+    ack.clips = {("en", p): clip for p in PHRASES["en"]["question"]}
+    ack.clips[("en", "Hm, let me see.")] = np.zeros(0, dtype=np.float32)  # no flawless take in the setup
+    said = [ack.choose("How many files are in this folder?", "en") for _ in range(6)]
+    assert None not in said
+    assert "Hm, let me see." not in said
+    ack.clips = {}
+    assert ack.choose("How many files are in this folder?", "en") is None  # nothing cached: no acknowledgement
