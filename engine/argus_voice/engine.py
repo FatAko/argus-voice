@@ -187,8 +187,8 @@ class Engine:
             turns = [t for t, u in self.turn_utt.items() if u == utt.id]
             for turn in turns:
                 self.speaker.release(turn)
-        turn_cancelled = any(self.speaker.replies.get(t) is not None and self.speaker.replies[t].cancel.is_set()
-                             for t in turns)
+        replies = [self.speaker.replies.get(t) for t in turns]  # one lookup each: another thread may prune replies
+        turn_cancelled = any(r is not None and r.cancel.is_set() for r in replies)
         if (self.ack is not None and utt.p_complete < self.ack_on_provisional_p and utt.id not in self.first_sound
                 and not is_stop_command(utt.text) and not turn_cancelled):
             ack = self.ack.choose(utt.text, utt.lang, busy=self.busy_turn is not None, interrupted=False)
