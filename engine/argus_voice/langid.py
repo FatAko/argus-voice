@@ -63,11 +63,9 @@ def score(text: str) -> tuple[int, int]:
 
 
 def detect(text: str, fallback: str = "de") -> str:
-    """'de' or 'en'. On a tie or with too few hints, ``fallback`` applies (the language of the conversation)."""
+    """'de' or 'en': the side with more hints wins. On a tie (no hints at all included), ``fallback`` applies, the
+    language of the conversation. Content words do not count, so "Ich habe den Build gestartet" stays German."""
     de, en = score(text)
     if de == en:
         return fallback
-    # A single hit against several others is not enough: "Ich habe den Build gestartet" stays German.
-    if de > en:
-        return "de" if de >= 1 else fallback
-    return "en" if en >= 1 else fallback
+    return "de" if de > en else "en"
