@@ -1,0 +1,624 @@
+% =====================================================================
+%  argus-voice v1 - Technischer Bericht
+%  Layout wie der Bericht zu ContextGraph (New Computer Modern, A4, TikZ).
+%  Bauen:  ~/.claude/argus-voice/venv/bin/python make_numbers.py && tectonic argus-voice.tex
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{NewCM10-Regular.otf}[
+  BoldFont       = NewCM10-Bold.otf,
+  ItalicFont     = NewCM10-Italic.otf,
+  BoldItalicFont = NewCM10-BoldItalic.otf ]
+\setmonofont{NewCMMono10-Regular.otf}[Scale=0.9]
+\usepackage[ngerman]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{enumerate}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit}
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\pagestyle{plain}
+\renewcommand{\arraystretch}{1.35}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\emergencystretch=1.5em
+
+\tikzset{
+  box/.style={draw,minimum height=8mm,inner sep=4pt,font=\small,align=center,rounded corners=1pt},
+  lab/.style={font=\scriptsize,inner sep=1.5pt,fill=white},
+  flow/.style={-{Stealth[length=2mm]},semithick},
+}
+
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{1.3em}{0.45em}{\normalfont\large\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{0.9em}{0.25em}{\normalfont\normalsize\bfseries}}
+\makeatother
+
+\newcommand{\code}[1]{\texttt{#1}}
+% Eine Zeile eines Textblocks: Schreibmaschinenschrift, mit hängendem Einzug umbrochen.
+\newcommand{\zeile}[1]{{\ttfamily\footnotesize\raggedright\hangindent=1.2em\hangafter=1 #1\par}}
+\input{numbers}
+\input{fazit}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE argus-voice}\\[0.35cm]
+  {\large Ein lokaler, zweisprachiger Sprachmodus für Claude Code}\\[0.45cm]
+  Technischer Bericht \quad$\cdot$\quad Version \Version \quad$\cdot$\quad Stand: \Stand
+\end{center}
+\vspace{0.1cm}
+
+\textbf{Zusammenfassung.}
+Programmieragenten wie Claude Code werden getippt bedient. argus-voice ist ein Plugin, mit dem
+man stattdessen mit dem Agenten spricht, auf Deutsch oder Englisch, und er antwortet mit einer
+Stimme, während er arbeitet. Gedacht und gehandelt wird weiter vom gewählten Claude-Modell in der
+laufenden Sitzung, mit allen Werkzeugen und Berechtigungen. Hören und Sprechen laufen lokal auf
+einem Mac mit Apple Silicon: NVIDIA Parakeet erkennt die Sprache, Qwen3-TTS spricht mit einer
+einzigen, synthetischen Butler-Stimme für beide Sprachen. Ob jemand ausgeredet hat, entscheidet
+die Engine nach Klang und Wortlaut; eine Äußerung, die fertig klingt, geht sofort vorläufig an
+das Modell, und erst Stille bestätigt sie. So kostet Geduld keine Antwortzeit. Damit es sich wie
+ein Gespräch anfühlt und nicht wie ein vorgelesenes Protokoll, spricht der Agent kurz, kündigt
+keine Befehle an und berichtet am Ende nur das Ergebnis. Im Selbsttest der Engine bestehen
+\SelfPassed{} von \SelfChecks{} Prüfungen; das Satzende ist im Median nach \SelfDecision\,ms
+entschieden, Unterbrechen trotz Lautsprecher-Echo dauert im Median \SelfBargeEcho\,ms. In echten
+Claude-Code-Sitzungen mit je 24 gesprochenen Anfragen ist nach \EDeFirstSound\,ms (Deutsch) bzw.
+\EEnFirstSound\,ms (Englisch) der erste Laut zu hören, Claudes eigene Worte bei direkten
+Antworten nach \EDeLatencyDirect\,ms bzw. \EEnLatencyDirect\,ms; der Großteil davon ist Denkzeit
+des Modells. Die gesprochenen Antworten sind im Median \EDeWords{} Wörter lang, gegenüber
+\HDeWords{} vor der Umstellung auf den Gesprächsstil.
+
+\section{Ausgangslage und Ziel}
+
+Wer mit einem Programmieragenten arbeitet, tippt Aufträge und liest Antworten. Gesprochen geht
+vieles schneller: eine Frage zwischendurch, ein Einwand, eine Korrektur, während der Agent noch
+arbeitet. Ein Sprachmodus für einen solchen Agenten ist aber mehr als Spracherkennung vorne und
+Sprachausgabe hinten. Aus der Arbeit mit den beiden Vorgängern (\code{agent-voice} und
+\code{agent-voice-2}, beide nur lokal genutzt) ergaben sich sechs Anforderungen:
+
+\begin{enumerate}[(1)]
+\setlength{\itemsep}{0.1em}
+\item \textbf{Das Modell bleibt dasselbe.} Gesprochen wird mit genau dem Agenten, der auch
+      getippte Aufträge bekommt: dasselbe per \code{/model} gewählte Modell, dieselben Werkzeuge,
+      Berechtigungen und derselbe Verlauf. Eine zweite, kleinere Intelligenz für die Stimme gibt
+      es nicht.
+\item \textbf{Hören und Sprechen bleiben lokal.} Audio verlässt den Rechner nie; zu Claude geht
+      nur der erkannte Text, wie beim Tippen. Es entstehen keine zusätzlichen Kosten.
+\item \textbf{Zweisprachig ohne Umschalten.} Deutsch und Englisch im selben Gespräch, je
+      Äußerung erkannt und je Satz der Antwort in der richtigen Sprache gesprochen.
+\item \textbf{Antwortzeiten wie im Gespräch.} Zwischen zwei Redebeiträgen liegen im Gespräch
+      typischerweise nur rund 200\,ms~[\ref{lit:stivers}]. Ein Agent, der erst nachdenken muss,
+      erreicht das nicht; er muss aber sofort hörbar reagieren und darf niemandem ins Wort
+      fallen, der nur kurz nachdenkt.
+\item \textbf{Unterbrechen.} Wer dazwischenredet, wird sofort gehört, auch wenn die eigene
+      Stimme aus dem Lautsprecher zurück ins Mikrofon kommt.
+\item \textbf{Ein Gespräch, kein Kommentar.} Ein Agent, der jeden Befehl ansagt (\glqq Ich lese
+      die README.\grqq, \glqq Ich lasse die Tests laufen.\grqq), klingt wie ein vorgelesenes
+      Protokoll. Gesprochen soll er knapp sein und berichten, was herauskam.
+\end{enumerate}
+
+Dieser Bericht beschreibt argus-voice in Version~\Version{}, wie es auf GitHub veröffentlicht
+ist, und belegt die Eigenschaften mit Messungen, deren Rohdaten im Repository liegen.
+
+\section{Das Produkt in Kürze}
+
+Installiert wird mit zwei Zeilen, eingerichtet einmalig in Claude Code:
+
+\begin{verbatim}
+  claude plugin marketplace add FatAko/argus-voice
+  claude plugin install argus-voice@argus-voice
+  /argus-voice setup
+\end{verbatim}
+
+Die Einrichtung legt eine Python-Umgebung an, lädt die beiden Modelle (zusammen \ResModelsGb\,GB)
+und berechnet einmalig einen Vorrat geprüfter Kurzsätze (Abschnitt~\ref{sec:vorrat}). Danach
+schaltet \code{/argus-voice} den Sprachmodus ein und aus. Man spricht einfach los; über dem
+Prompt steht eine Statuszeile mit Zustand, Sprache, Mitschrift und der letzten Antwortzeit:
+
+\begin{center}
+\fbox{\begin{minipage}{0.96\textwidth}\vspace{2pt}
+\zeile{listening DE \quad "Kannst du die Tests laufen lassen" \hfill 1.6 s \quad mute \quad off}
+\vspace{1pt}\end{minipage}}
+\end{center}
+
+Einstellungen gibt es bewusst keine. Die Stimme ist immer der Butler, beide Sprachen werden
+ohne Vorgabe erkannt, Mikrofon und Lautsprecher folgen dem System, die Begrüßung folgt der
+Systemsprache. Was es zu bedienen gibt, steht im Befehl: \code{mute}/\code{unmute} für das
+Mikrofon, \code{quiet} beendet eine lange Antwort, \code{status} zeigt Messwerte. Unterbrechen
+geht durch Reinreden; \glqq Stopp\grqq, \glqq Warte mal\grqq, \glqq Stop\grqq{} oder
+\glqq Hold on\grqq{} halten den Agenten an, ohne eine neue Frage zu stellen.
+
+Ein Beispiel aus der Messung in Abschnitt~\ref{sec:e2e}. Auf \glqq Wie viele Dateien liegen in diesem
+Ordner?\grqq{} sagt die Stimme nach rund 0,2\,Sekunden \glqq Moment.\grqq, Claude schaut im Ordner
+nach, ohne das anzusagen, und antwortet dann in einem Satz: \glqq Hier liegen zwei Dateien: eine
+Python-Datei namens app und eine README.\grqq{} Im Terminal steht wie gewohnt, welche Werkzeuge
+liefen.
+
+\section{Grundprinzipien}
+
+\begin{enumerate}[(1)]
+\setlength{\itemsep}{0.1em}
+\item \textbf{Das Denken bleibt bei Claude.} Die Engine entscheidet nur, \emph{wann} jemand
+      ausgeredet hat und \emph{wie} Text klingt. Was gesagt wird, entscheidet das Modell.
+\item \textbf{Hören und Sprechen bleiben auf dem Rechner.} Alle Sprachmodelle laufen lokal; nach
+      der Einrichtung braucht der Sprachmodus kein Netz außer der Verbindung von Claude Code.
+\item \textbf{Geduld ohne Wartezeit.} Statt nach jeder Äußerung eine feste Pause abzuwarten,
+      wird vorläufig eingereicht und nach Stille bestätigt; Werkzeuge und Ton warten auf die
+      Bestätigung, das Denken nicht.
+\item \textbf{Ein Gespräch, kein Kommentar.} Kurze Antworten, keine Ansagen von Befehlen, das
+      Ergebnis zum Schluss.
+\item \textbf{Eine Stimme, keine Einstellungen.} Eine einzige Stimme für beide Sprachen; was
+      sich nicht einstellen lässt, kann nicht falsch eingestellt sein.
+\item \textbf{Messen statt behaupten.} Jede Zahl in diesem Bericht stammt aus einer Messdatei
+      im Repository (\code{bench/results}).
+\end{enumerate}
+
+\section{Architektur}
+
+argus-voice besteht aus zwei Teilen (Abbildung~\ref{fig:architektur}). Der \emph{Mod} ist ein
+TypeScript-Modul, das Claude Code im eigenen Prozess lädt; er hängt sich an Sitzung, Turns,
+Werkzeugaufrufe und die Anzeige. Die \emph{Engine} ist ein Python-Prozess, den der Mod beim
+Einschalten startet; sie besitzt Mikrofon, Lautsprecher und alle Sprachmodelle. Die Engine
+meldet Ereignisse als JSON-Zeilen auf ihrer Standardausgabe (eine Äußerung, eine Bestätigung,
+der erste Ton einer Antwort); der Mod schickt Kommandos über HTTP auf einem Unix-Socket (ein
+Turn beginnt, ein Stück Antworttext, Stopp). Das Protokoll ist in \code{docs/protocol.md}
+beschrieben.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % top: the engine listens
+  \node[box] (mic) at (0,0) {Mikrofon};
+  \node[box] (aec) at (2.4,0) {AEC3\\\scriptsize Echo};
+  \node[box] (vad) at (4.9,0) {Silero VAD\\\scriptsize 32-ms-Rahmen};
+  \node[box] (asr) at (8.2,0) {Parakeet TDT v3\\\scriptsize + Smart Turn v3.2};
+  \node[box] (ack) at (12.2,0) {Quittung\\\scriptsize aus dem Vorrat};
+  % middle: Claude Code with the mod
+  \node[box] (sub) at (8.2,-1.9) {Mod\\\scriptsize \code{\$.prompt.submit}};
+  \node[box] (cc) at (4.9,-1.9) {Claude Code\\\scriptsize \code{/model}, Werkzeuge};
+  \node[box] (step) at (1.4,-1.9) {Mod\\\scriptsize \code{turn.step}};
+  % bottom: the engine speaks
+  \node[box] (chunk) at (1.4,-3.8) {Satz-Zerleger\\\scriptsize sprechbar, Sprache};
+  \node[box] (norm) at (4.9,-3.8) {Normalisierung\\\scriptsize Zahlen, Daten};
+  \node[box] (tts) at (8.2,-3.8) {Qwen3-TTS\\\scriptsize Butler};
+  \node[box] (spk) at (12.2,-3.8) {Lautsprecher};
+  \draw[flow] (mic) -- (aec);
+  \draw[flow] (aec) -- (vad);
+  \draw[flow] (vad) -- (asr);
+  \draw[flow, dashed] (asr) -- node[lab, above] {fertig} (ack);
+  \draw[flow] (asr) -- node[lab, right] {Äußerung} (sub);
+  \draw[flow] (sub) -- node[lab, above] {Text} (cc);
+  \draw[flow] (cc) -- node[lab, below] {Deltas} (step);
+  \draw[flow] (step) -- (chunk);
+  \draw[flow] (chunk) -- (norm);
+  \draw[flow] (norm) -- (tts);
+  \draw[flow] (tts) -- node[lab, above] {Ton} (spk);
+  \draw[flow, dashed] (ack) -- node[lab, right] {sofort} (spk);
+\end{tikzpicture}
+\caption{Der Weg einer Gesprächsrunde: oben die Engine beim Hören, in der Mitte Claude Code mit dem Mod,
+unten die Engine beim Sprechen. Die Quittung kommt aus dem Vorrat, bevor Claude antwortet.}
+\label{fig:architektur}
+\end{figure}
+
+Die Python-Umgebung und der Zustand (Pegel, Vorrat, Messprotokoll) liegen nicht im Plugin,
+sondern unter \code{\textasciitilde/.claude/argus-voice}: Claude Code kopiert Plugins in einen
+eigenen Cache, symbolische Links überleben das nicht, und eine Umgebung von einem knappen
+Gigabyte soll ein Update nicht neu bauen. Die Engine beendet sich selbst, wenn Claude Code
+verschwindet.
+
+Nebenläufig arbeiten ein Audio-Thread (Rahmen, Echounterdrückung), ein Zuhör-Thread
+(Sprachaktivität, Zustandsautomat einer Äußerung), genau ein MLX-Thread für die Erkennung und
+ein Sprach-Thread für die Stimme. Sperren werden nur in einer Richtung genommen, von der
+Engine zur Sprachausgabe.
+
+\section{Hören}\label{sec:hoeren}
+
+\subsection{Von Rahmen zu Wörtern}
+
+Das Mikrofon liefert 48\,kHz; der Audio-Thread rechnet auf 16\,kHz herunter und gibt 32-ms-Rahmen
+an das Zuhören. Läuft die Ausgabe über Lautsprecher, entfernt vorher WebRTC AEC3 (über die
+Audioverarbeitung von LiveKit) das eigene Echo; mit Kopfhörern entfällt das, die Engine erkennt
+den Wechsel am Gerätenamen und folgt dem Standardausgang von macOS auch während des Laufs.
+Silero VAD~[\ref{lit:silero}] bewertet jeden Rahmen; vier Rahmen Sprache in Folge (128\,ms)
+eröffnen eine Äußerung.
+
+Erkannt wird mit NVIDIA Parakeet TDT 0.6B v3~[\ref{lit:parakeet}], einem FastConformer-Encoder
+mit Token-and-Duration-Transducer~[\ref{lit:fastconformer},\,\ref{lit:tdt}], trainiert auf 25
+europäischen Sprachen~[\ref{lit:granary}], hier in der Fassung für MLX~[\ref{lit:mlx}] auf der GPU des Macs. Es
+erkennt Deutsch und Englisch ohne Vorgabe. Die Erkennung startet spekulativ schon beim ersten
+stillen Rahmen: Bis die Entscheidung über das Satzende fällt, liegt der Text meist schon vor
+(für drei bis fünf Sekunden Sprache rund 100--130\,ms). Ein einziger MLX-Thread rechnet alle
+Erkennungen; ein überholter Auftrag entfällt.
+
+\subsection{Hat jemand ausgeredet?}
+
+Nach 128\,ms Stille urteilt Smart Turn v3.2~[\ref{lit:smartturn}] am Klang der letzten acht
+Sekunden (Satzmelodie, Auslaut, Atem), ob die Äußerung fertig klingt; es ist auf 23 Sprachen
+trainiert, darunter Deutsch und Englisch. Die Merkmale (Whisper-Log-Mel) rechnet die Engine
+selbst mit numpy, ohne \code{transformers} zu laden; das spart rund anderthalb Sekunden beim
+Start. Dazu kommen Wortregeln beider Sprachen, denn Stille allein ist ein schlechtes Signal für das Ende eines
+Redebeitrags~[\ref{lit:skantze}]. Das Ergebnis ist eines von drei Urteilen:
+
+\begin{itemize}
+\setlength{\itemsep}{0.1em}
+\item \textbf{done}: eine ganze Frage (Parakeet setzt ein Fragezeichen nur, wenn es eine Frage
+      hört) oder ein vollständiger Auftrag. Die Äußerung geht \emph{endgültig} an Claude.
+\item \textbf{likely}: klingt fertig, kann aber eine Denkpause sein. Die Äußerung geht
+      \emph{vorläufig} an Claude; eine Sekunde Stille bestätigt sie, bei Kurzantworten wie
+      \glqq Ja.\grqq{} oder \glqq Danke.\grqq{} schon 0,6\,s, denn auf ein \glqq Ja,\grqq{}
+      folgt oft noch ein \glqq aber\grqq.
+\item \textbf{wait}: klingt unfertig. Endet die Äußerung auf ein Füllwort oder eine Konjunktion
+      (\glqq ähm\grqq, \glqq und\grqq, \glqq the\grqq), wartet die Engine bis zu 2,8\,s, bei
+      einem Komma oder klar abgebrochener Satzmelodie 1,6\,s, bei unsicherem Klang 0,8\,s.
+\end{itemize}
+
+Das vorläufige Einreichen ist der Kern der Antwortzeit. Claude beginnt sofort zu denken; der
+Mod hält aber jeden Werkzeugaufruf an, bis die Engine die Äußerung bestätigt, und die Engine
+hält Claudes Ton zurück. Spricht der Mensch vorher weiter, zieht die Engine die Äußerung zurück,
+der Mod bricht den Turn ab, und die ganze Äußerung wird, von Parakeet am Stück neu erkannt,
+noch einmal eingereicht, mit einem Hinweis an Claude, dass die vorige Nachricht unvollständig
+war. Der abgebrochene Turn kostet ein paar Token, aber keine Nebenwirkung: Kein Werkzeug lief,
+nichts wurde gesagt. Weil Claude bis zum ersten eigenen Wort ohnehin rund eine Sekunde braucht,
+fällt die Wartezeit für die Bestätigung meist in die Denkzeit.
+
+\subsection{Unterbrechen und Echo}\label{sec:unterbrechen}
+
+Spricht die Stimme, gilt eine niedrigere Schwelle: zwei von vier Rahmen Sprache genügen, und die
+Wiedergabe pausiert sofort (mit 10\,ms Ausblenden). Ob es wirklich eine Unterbrechung war,
+entscheiden erst Wörter: Erkennt Parakeet keine, war es ein Geräusch, und die Stimme spricht
+weiter. Über Lautsprecher kommt die eigene Stimme trotz Echounterdrückung abgeschwächt zurück;
+deshalb vergleicht die Engine das Gehörte mit den letzten gesprochenen Sätzen und setzt fort,
+wenn es fast wörtlich das eigene Echo ist. Ist es echt, bricht der Mod den Turn ab und reicht
+die neue Äußerung ein, mit dem Hinweis, bis wohin Claude zu hören war.
+
+Stopp-Befehle (\glqq Stopp\grqq, \glqq Warte mal\grqq, \glqq Das reicht\grqq, \glqq Stop\grqq,
+\glqq Hold on\grqq, \glqq Never mind\grqq) halten nur an, ohne eine neue Anfrage. Unter Echo
+verhört Parakeet ein einzelnes \glqq Stopp\grqq{} gelegentlich (\glqq čtof\grqq); ein einzelnes
+Wort, das so ähnlich klingt, gilt beim Reinreden deshalb als Stopp.
+
+Spricht der Mensch, während Claude still arbeitet, wird die Äußerung nicht als Unterbrechung
+behandelt, sondern in den laufenden Turn nachgereicht; Claude sieht sie beim nächsten Schritt.
+Hat es sie bis zum Ende nicht mehr gesehen, wird sie danach als eigene Anfrage gestellt.
+
+\section{Sprechen}\label{sec:sprechen}
+
+\subsection{Vom Textstrom zum Satz}
+
+Claude Code liefert die Antwort in Stücken, während das Modell schreibt; der Mod reicht jedes
+Stück an die Engine weiter. Dort fallen Codeblöcke weg, ein Satz-Zerleger findet Satzgrenzen
+im Strom, und jeder Satz wird sprechbar gemacht: Markdown entfernt, Dateinamen und Pfade lesbar
+(\glqq app Punkt py\grqq), Links und Tabellen verworfen. Die Sprache bestimmt die Engine je Satz
+aus Funktionswörtern, nicht aus Inhaltswörtern, denn deutsche Sätze sind voller englischer
+Fachbegriffe (\glqq Ich habe den Pull Request gemergt\grqq). Zahlen, Daten, Uhrzeiten, Beträge,
+Einheiten und Abkürzungen schreibt eine regelbasierte Normalisierung je Sprache aus, auf
+Deutsch mit Genus und Kasus (\glqq am 14.11.\grqq{} wird \glqq am vierzehnten
+November\grqq). Der erste Satz einer Antwort geht schon am ersten Komma an die Stimme, wenn der
+Halbsatz mindestens vier Wörter hat, ohne das Komma und mit einer kurzen Atempause zum Rest;
+so kommt der erste Ton früher.
+
+\subsection{Die Stimme}\label{sec:stimme}
+
+Gesprochen wird mit Qwen3-TTS 0.6B~[\ref{lit:qwen3tts}] in der 4-Bit-Fassung von mlx-community,
+über mlx-audio auf der GPU, mit 24\,kHz. Das Basismodell klont eine Stimme aus einer kurzen
+Aufnahme. Diese Aufnahme ist der Butler: sieben Sekunden, die mit Qwen3-TTS VoiceDesign aus einer
+Beschreibung entworfen wurden (ruhig, tief, höflich), ursprünglich für den persönlichen
+Assistenten Argus des Autors, nach dem das Plugin heißt. Hinter der Stimme steht kein
+Mensch, und sie ahmt niemanden nach. Verwendet wird nur ihre Sprecher-Einbettung; die Engine
+berechnet sie einmal beim Start und gibt sie dem Modell bei jedem Satz direkt, statt sie jedes
+Mal neu aus der Aufnahme zu ziehen. Dasselbe Modell spricht beide Sprachen; ein englischer Satz
+in einer deutschen Antwort klingt nach derselben Person.
+
+Die Stimme liefert Ton in Stücken von 0,3\,s, während sie rechnet. Weil das Modell einen kurzen Satz
+gelegentlich nicht beendet und dann bis zu seiner eigenen Grenze von 2048 Sprach-Tokens weiterspricht,
+knapp drei Minuten lang, bekommt jeder Satz eine Obergrenze von gut dem Doppelten dessen, was
+gesprochene Sprache braucht. Stille vor dem ersten Laut
+schneidet die Engine weg, ebenso die Stille nach dem letzten Wort; die Pausen zwischen Sätzen
+(0,22\,s) und nach einem Halbsatz (0,08\,s) setzt sie selbst. Beim ersten Start misst sie je
+Sprache den Sprachpegel eines Eichsatzes und bringt alles auf $-21$\,dBFS. Auf dem M1 Pro kommt
+das erste Tonstück nach \ButlerDeFirstChunk\,ms (Median über die deutschen Testsätze), der
+Echtzeitfaktor liegt bei \ButlerDeRtf.
+
+\subsection{Quittungen und geprüfter Vorrat}\label{sec:vorrat}
+
+Bis Claude das erste eigene Wort schreibt, vergeht meist mehr als eine Sekunde. Menschen füllen
+solche Lücken mit einem kurzen Laut; die Engine tut das mit einer Quittung in der Sprache der
+Äußerung: \glqq Okay.\grqq, \glqq Mach ich.\grqq{} bei Aufträgen, \glqq Moment.\grqq{} bei
+Fragen, \glqq Notiert.\grqq{} bei Nachträgen, während Claude arbeitet. Keine Quittung gibt es
+bei Kurzantworten, Stopp-Befehlen und dann, wenn das Modell zuletzt dreimal in Folge schneller
+als 0,9\,s selbst zu hören war. Claude erfährt über eine unsichtbare Hinweiszeile, dass schon
+quittiert wurde, und beginnt direkt mit dem Inhalt.
+
+Die Quittungen und rund 40 häufige Kurzsätze (\glqq Klar.\grqq, \glqq Gute Frage.\grqq,
+\glqq Sure.\grqq) kommen aus einem Vorrat, den die Einrichtung einmal berechnet: je Satz drei
+Takes, bei Bedarf bis zu sechs. Parakeet hört jeden Take nach; verworfen wird ein Take, dessen
+Wortlaut nicht stimmt oder in dem nach mehr als 0,3\,s Pause noch ein Laut folgt, denn kurze
+Texte sind für autoregressive Sprachsynthese am schwierigsten und bekommen gern eine erfundene
+Silbe angehängt. Unter den einwandfreien Takes gewinnt der mit der typischsten Länge. Aus dem
+Vorrat kommt ein Kurzsatz sofort und sicher, auch mitten in Claudes Antwort. Bekommt eine Quittung
+keinen einwandfreien Take, nimmt die Engine die nächste ihrer Art.
+
+\section{Gesprächsverhalten}\label{sec:gespraech}
+
+Ob sich ein Sprachmodus wie ein Gespräch anfühlt, entscheidet weniger die Stimme als das, was
+gesagt wird. Ein Agent, der getippt arbeitet, kommentiert seine Schritte, nennt Dateien und
+Befehle und fasst ausführlich zusammen; vorgelesen wird daraus ein Protokoll. Der Mod gibt
+Claude deshalb beim Einschalten (und nach jeder Kompaktierung erneut) Regeln mit:
+
+\begin{center}
+\fbox{\begin{minipage}{0.96\textwidth}\vspace{2pt}
+\zeile{Voice mode is on: we are talking out loud. My messages are transcribed speech, so expect small recognition errors and go by what I mean. Everything you write is read aloud as you write it. Until I switch voice mode off:}
+\zeile{- Talk the way people talk in a conversation: short, natural sentences, usually one to three. Say less rather than more; I will ask when I want more.}
+\zeile{- Answer in the language I last spoke (German or English).}
+\zeile{- Lead with the answer itself, in a short first sentence. Do not repeat my question.}
+\zeile{- Do not narrate your work. Never announce or describe what you are doing or about to do ("Let me check...", "I'll run the tests...", "Reading the file now..."), and do not mention tools, commands, file names, paths or intermediate steps. Work quietly, then tell me in a sentence or two what came of it, the way a colleague would.}
+\zeile{- Only use tools when what I ask for needs them. Questions, ideas, opinions and small talk are conversation: just answer.}
+\zeile{\textrm{\emph{(drei weitere Regeln: kein Markdown; vor Riskantem kurz mündlich nachfragen; nach einer Unterbrechung direkt auf das Neue eingehen)}}}
+\vspace{1pt}\end{minipage}}
+\end{center}
+
+Die Regeln sind englisch, weil sie für beide Gesprächssprachen gelten; Claude antwortet in der
+Sprache der letzten Äußerung. Die Engine selbst sagt keine Werkzeuge mehr an. Der Vorgänger
+füllte jede stille Werkzeugpause mit einem Satz aus dem Vorrat (\glqq Ich schaue in den
+Ordner.\grqq, \glqq I'm running the tests.\grqq); das füllte die Stille, machte das Gespräch aber
+zum Kommentar. Jetzt überbrückt die Quittung den Anfang, und die Statuszeile zeigt
+\code{thinking}. Braucht ein Werkzeug eine Freigabe im Terminal, sagt die Stimme das einmal
+je Turn, ohne das Werkzeug zu nennen (\glqq Ich brauche kurz deine Freigabe im
+Terminal.\grqq). Auswahldialoge lehnt der Mod im Sprachmodus ab, mit der Bitte, die Frage
+mündlich in einem Satz zu stellen.
+
+Zwei weitere Einstellungen am Modell sind fest: Der erste Schritt einer gesprochenen Anfrage
+denkt mit geringem Aufwand (\code{effort: low}), damit die Antwort früher beginnt; Schritte nach
+einem Werkzeug denken mit dem Aufwand der Sitzung. Und jede Äußerung trägt bei Bedarf eine
+unsichtbare Hinweiszeile: schon quittiert, unterbrochen bei \glqq \ldots\grqq, Fortsetzung einer
+unvollständigen Nachricht.
+
+\section{Einbindung in Claude Code}
+
+Der Mod nutzt ausschließlich die Hook-Schnittstelle von Claude Code. \code{session.start}
+registriert den Befehl, \code{command.run} schaltet ein und aus. \code{turn.start} ordnet einen
+Turn der Äußerung zu, die ihn ausgelöst hat; \code{turn.step} reicht jedes Textstück an die
+Engine und senkt beim ersten Schritt den Denkaufwand; \code{turn.complete} beendet die Antwort
+und stellt nachgereichte Äußerungen, die Claude nicht mehr gesehen hat, als neue Anfrage.
+\code{tool.call} hält Werkzeuge bis zur Bestätigung an und lehnt sie ab, wenn die Äußerung
+zurückgezogen wurde; \code{tool.check} sagt die Freigabe an; \code{session.compact} fügt die
+Regeln nach einer Kompaktierung wieder ein; \code{ui.render} zeichnet die Statuszeile. Die
+Einrichtung ruft \code{uv sync} mit der festgeschriebenen Abhängigkeitsliste auf und lässt die
+Engine Modelle und Vorrat vorbereiten.
+
+\section{Evaluation}\label{sec:evaluation}
+
+Gemessen wurde auf einem MacBook Pro mit M1 Pro und 16\,GB Arbeitsspeicher, auf dem nebenher eine
+virtuelle Maschine und weitere Claude-Code-Sitzungen liefen; die Werte sind eher zu schlecht als
+zu gut. Audio wird in allen Messungen eingespeist statt aufgenommen (\code{--inject}): Die Engine
+verarbeitet eine WAV-Datei so, als käme sie vom Mikrofon, mit derselben Rahmung, Erkennung und
+Zeitmessung. Die Zeitpunkte nimmt die Engine selbst; \glqq hörbar\grqq{} heißt: in den
+Wiedergabepuffer gelegt, plus dem, was davor im Puffer stand, plus der Ausgabelatenz des Geräts.
+
+\subsection{Offline-Tests}
+
+\EngineTests{} Testfälle der Engine prüfen ohne Modelle die Textverarbeitung (Satz-Zerleger,
+Sprechbarmachen, beide Normalisierungen, Spracherkennung je Satz), die Satzende-Regeln, die
+Stille- und Pegelfunktionen, die Prüfung des Vorrats und die Sprachausgabe mit einer
+Ersatzstimme; \ModTests{} Tests des Mods prüfen Statuszeile, Startsprache, Einrichtung und
+Messmodus. Die Normalisierungen werden zusätzlich gegen \code{num2words} und mit zufällig
+zerstückelten Textströmen geprüft: Ein Satz muss, egal in welchen Stücken er ankommt, gleich
+gesprochen werden.
+
+\subsection{Selbsttest der Engine}\label{sec:selbsttest}
+
+Der Selbsttest (\code{bench/self\_test.py}) startet die Engine ohne Claude und spielt
+synthetische Geräusche und gesprochene Testsätze ein, gesprochen von einer anderen Stimme
+(Pocket TTS \glqq michael\grqq) als der des Agenten. Claudes Antworten werden als Textstrom
+simuliert. Er prüft dieselben Fälle wie der Selbsttest des Vorgängers und zusätzlich das
+vorläufige Einreichen. Ergebnis: \SelfPassed{} von \SelfChecks{} Prüfungen bestanden.
+
+\begin{center}
+\begin{tabular}{L{5.8cm}L{2.8cm}L{2.4cm}L{2.7cm}}
+\hline
+\textbf{Prüfung} & \textbf{Vorgänger} & \textbf{Nov.\ 2026} & \textbf{argus-voice} \\
+\hline
+Stille, Rauschen, Tippen, Husten lösen nichts aus & 0 Äußerungen & 0 Äußerungen & \SelfNoise{} Äußerungen \\
+Denkpausen von 0,8 bis 1,3\,s, beide Sprachen & je 1 Äußerung & je 1 Äußerung & \SelfPauses \\
+Weitersprechen nach 0,6\,s Pause & -- & 1 Äußerung & \SelfContinue \\
+Sprechende bis Entscheidung (Median) & 267\,ms & \HSelfDecision\,ms & \SelfDecision\,ms \\
+Sprechende bis Quittung (Median) & 298\,ms & \HSelfFirstSound\,ms & \SelfFirstSound\,ms \\
+Reinreden mit Kopfhörern, erster Laut bis Verstummen & 128--168\,ms & \HSelfBargeHead\,ms & \SelfBargeHeadRange\,ms \\
+eigenes Echo über Lautsprecher ($-6$\,dB, 50\,ms) & 0 Selbstunter\-brechungen & 0 & \SelfEcho \\
+Reinreden trotz Echo (Median) & 253\,ms & \HSelfBargeEcho\,ms & \SelfBargeEcho\,ms \\
+\hline
+\end{tabular}
+\end{center}
+
+Die Spalte \glqq Nov.\ 2026\grqq{} ist derselbe Test am 17.\,November mit den damaligen Stimmen
+(ZONOS3 und Phonon, Abschnitt~\ref{sec:wahl}); die Werte des Vorgängers stammen aus dessen
+Dokumentation. \SelbsttestFazit
+
+\subsection{Ende zu Ende mit Claude Code}\label{sec:e2e}
+
+\code{bench/end\_to\_end.py} startet eine echte Sitzung (\code{claude -p} mit diesem Plugin,
+Modell Opus, Werkzeuge ohne Rückfrage) in einem kleinen Testprojekt und spricht 24 Anfragen ein:
+Plaudern, Wissensfragen, Rechnen, Gesprächsgedächtnis (\glqq Ich heiße Robin\grqq, später
+\glqq Wie heiße ich?\grqq) und Werkzeugarbeit (Dateien lesen, anlegen, ändern, löschen).
+Gesprochen sind die Anfragen von den macOS-Stimmen Anna (Deutsch) und Samantha (Englisch); es
+sind dieselben wie beim Vorgänger. Gezählt wird ab dem Ende der Äußerung. Die Läufe nutzten
+\code{\EModel} in Claude Code \EClaudeCode; in der Sitzung waren, wie im Alltag, weitere Plugins
+aktiv.
+
+\begin{center}
+\begin{tabular}{L{6.6cm}R{1.75cm}R{1.75cm}R{1.75cm}R{1.75cm}}
+\hline
+\textbf{Median} & \multicolumn{2}{c}{\textbf{argus-voice}} & \multicolumn{2}{c}{\textbf{Nov.\ 2026}} \\
+ & \textbf{de} & \textbf{en} & \textbf{de} & \textbf{en} \\
+\hline
+erster Laut (Quittung oder Claude) & \EDeFirstSound & \EEnFirstSound & \HDeFirstSound & \HEnFirstSound \\
+Claudes erster Ton, direkte Antworten & \EDeLatencyDirect & \EEnLatencyDirect & \HDeLatencyDirect & \HEnLatencyDirect \\
+\quad Runden & \EDeDirectN & \EEnDirectN & \HDeDirectN & \HEnDirectN \\
+Claudes erster Ton, Runden mit Werkzeugen & \EDeLatencyTools & \EEnLatencyTools & \HDeLatencyTools & \HEnLatencyTools \\
+\quad Runden & \EDeToolsN & \EEnToolsN & \HDeToolsN & \HEnToolsN \\
+Entscheidung \glqq fertig\grqq & \EDeDecision & \EEnDecision & \HDeDecision & \HEnDecision \\
+Entscheidung bis Turn-Start & \EDeDecisionToTurn & \EEnDecisionToTurn & \HDeDecisionToTurn & \HEnDecisionToTurn \\
+Denkzeit des Modells (direkt) & \EDeThink & \EEnThink & \HDeThink & \HEnThink \\
+erster Text bis erster Satz (direkt) & \EDeTextToSentence & \EEnTextToSentence & \HDeTextToSentence & \HEnTextToSentence \\
+erster Satz bis Ton (direkt) & \EDeSentenceToSound & \EEnSentenceToSound & \HDeSentenceToSound & \HEnSentenceToSound \\
+\hline
+gesprochene Wörter je Antwort & \EDeWords & \EEnWords & \HDeWords & \HEnWords \\
+Antworten mit Werkzeug-Ansage & \EDeAnnounced & \EEnAnnounced & \HDeAnnounced & \HEnAnnounced \\
+Wortfehler der Erkennung (WER) & \EDeWer\,\% & \EEnWer\,\% & \HDeWer\,\% & \HEnWer\,\% \\
+\hline
+\end{tabular}
+\end{center}
+
+Zeiten in Millisekunden. \glqq Nov.\ 2026\grqq{} sind die Läufe vom 17.\,November mit den
+damaligen Stimmen und Regeln (Werkzeug-Ansagen, ausführlichere Antworten); als Werkzeugrunden
+zählten dort die Runden mit Ansage, jetzt die Runden mit mindestens einem Werkzeugaufruf.
+\EndeZuEndeFazit
+
+Wie sich der Gesprächsstil anhört, zeigen dieselben Anfragen in beiden deutschen Läufen, wörtlich
+aus den Messprotokollen:
+
+\begin{center}
+\small
+\begin{tabular}{L{3.4cm}L{5.6cm}L{5.6cm}}
+\hline
+\textbf{Anfrage} & \textbf{November 2026} & \textbf{argus-voice} \\
+\hline
+Wie viele Dateien liegen in diesem Ordner? & \glqq Ich schaue in den Ordner. In diesem Ordner liegen zwei Dateien und keine Unterordner.\grqq & \glqq Hier liegen zwei Dateien: eine Python-Datei namens app und eine README.\grqq \\
+Worum geht es in der README? & \glqq Ich lese nach. Die README beschreibt ein kleines Python-Skript namens Einkaufsliste. Damit kann man Einträge hinzufügen, abhaken und die Liste als Text ausgeben. Das Skript selbst liegt in der Datei app Punkt py.\grqq & \glqq Es geht um eine Einkaufsliste. Ein kleines Python-Skript, mit dem man Einträge hinzufügen, abhaken und als Text ausgeben kann.\grqq \\
+Füge in app.py ganz oben einen Kommentar ein \ldots & \glqq Ich lese nach. Ich habe ganz oben in app Punkt py den Kommentar \glq Beispielprojekt für Einkaufslisten\grq{} eingefügt. Der restliche Code ist unverändert.\grqq & \glqq Der Kommentar \glq Beispielprojekt für Einkaufslisten\grq{} steht jetzt ganz oben in app Punkt py.\grqq \\
+\hline
+\end{tabular}
+\end{center}
+
+\glqq Ich schaue in den Ordner.\grqq{} und \glqq Ich lese nach.\grqq{} waren Ansagen der Engine, der
+Rest Claudes eigene Worte.
+
+\subsection{Stimme}\label{sec:stimmmessung}
+
+\code{bench/voice\_bench.py} misst 24 Testsätze je Sprache (Kurzantworten, Erklärungen, Fragen,
+Gefühl, Fachwörter, Zahlen, ein langer Satz) mit gelernten Qualitätsmaßen: UTMOS~[\ref{lit:utmos}]
+schätzt die Natürlichkeit (1 bis 5), DNSMOS~[\ref{lit:dnsmos}] Artefakte und Rauschen, die
+Sprach-ID von VoxLingua107~[\ref{lit:voxlingua}] (ein ECAPA-TDNN~[\ref{lit:ecapa}]) fällt mit fremdem Akzent, und Parakeet hört jede
+Aufnahme wieder (Zeichenfehler CER). \code{bench/accent.py} misst den Aussprache-Abstand zu einem
+Muttersprachler, der dieselben 40 Sätze gesprochen hat (Thorsten Müller, CC0), nach
+Bartelds u.\,a.~[\ref{lit:bartelds}]: mittlere Schichten von Parakeets Encoder, per DTW
+aufeinander abgebildet; kleiner ist muttersprachlicher. Mittelwerte über alle Sätze, in Klammern
+das 95-\%-Bootstrap-Konfidenzintervall.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{L{3.8cm}L{2.3cm}L{1.8cm}L{1.0cm}L{0.9cm}L{1.4cm}L{1.0cm}L{0.8cm}}
+\hline
+\textbf{Deutsch} & \textbf{UTMOS} & \textbf{DNSMOS} & \textbf{LID} & \textbf{CER} & \textbf{Akzent} & \textbf{Stück} & \textbf{RTF} \\
+\hline
+\textbf{Butler} (Qwen3-TTS) & \VDeButlerUtmos & \VDeButlerDnsmos & \VDeButlerLid & \VDeButlerCer & \VDeButlerAccent & \VDeButlerChunk & \VDeButlerRtf \\
+ZONOS3-Mini Liesel (Nov.) & \VDeLieselUtmos & \VDeLieselDnsmos & \VDeLieselLid & \VDeLieselCer & \VDeLieselAccent & \VDeLieselChunk & \VDeLieselRtf \\
+Pocket TTS alba (Vorgänger) & \VDeAlbaUtmos & \VDeAlbaDnsmos & \VDeAlbaLid & \VDeAlbaCer & \VDeAlbaAccent & \VDeAlbaChunk & \VDeAlbaRtf \\
+Voxtral 4B (Referenz) & \VDeVoxtralUtmos & \VDeVoxtralDnsmos & \VDeVoxtralLid & \VDeVoxtralCer & \VDeVoxtralAccent & \VDeVoxtralChunk & \VDeVoxtralRtf \\
+macOS Anna (Anker) & \VDeAnnaUtmos & \VDeAnnaDnsmos & \VDeAnnaLid & \VDeAnnaCer & \VDeAnnaAccent & -- & -- \\
+\hline
+\textbf{Englisch} & & & & & & & \\
+\hline
+\textbf{Butler} (Qwen3-TTS) & \VEnButlerUtmos & \VEnButlerDnsmos & \VEnButlerLid & \VEnButlerCer & -- & \VEnButlerChunk & \VEnButlerRtf \\
+Phonon 31M Hadley (Nov.) & \VEnHadleyUtmos & \VEnHadleyDnsmos & \VEnHadleyLid & \VEnHadleyCer & -- & \VEnHadleyChunk & \VEnHadleyRtf \\
+Pocket TTS alba (Vorgänger) & \VEnAlbaUtmos & \VEnAlbaDnsmos & \VEnAlbaLid & \VEnAlbaCer & -- & \VEnAlbaChunk & \VEnAlbaRtf \\
+Voxtral 4B (Referenz) & \VEnVoxtralUtmos & \VEnVoxtralDnsmos & \VEnVoxtralLid & \VEnVoxtralCer & -- & \VEnVoxtralChunk & \VEnVoxtralRtf \\
+macOS Samantha (Anker) & \VEnSamanthaUtmos & \VEnSamanthaDnsmos & \VEnSamanthaLid & \VEnSamanthaCer & -- & -- & -- \\
+\hline
+\end{tabular}
+\end{center}
+
+UTMOS und DNSMOS: höher ist besser; LID ist die Sprach-ID (log-odds, höher ist muttersprachlicher); Akzent: kleiner ist näher am Muttersprachler; CER in Prozent; Stück: das erste Tonstück in Millisekunden nach dem Aufruf; RTF: Rechenzeit je Sekunde Ton.
+Wie relativ diese Maße sind, zeigen echte Aufnahmen des Referenzsprechers (andere Sätze, Vorlesestil): Sprach-ID \VRefLid, aber UTMOS nur \VRefUtmos. UTMOS ist auf Hörurteile über Sprachsynthese trainiert und taugt zum Vergleich synthetischer Stimmen untereinander, nicht als absolutes Maß für Menschlichkeit.
+\StimmeFazit
+
+\subsection{Ressourcen}
+
+\begin{center}
+\begin{tabular}{L{8.2cm}L{5.8cm}}
+\hline
+Engine im Betrieb (physischer Speicher, Spitze beim Start) & \ResEngineGb\,GB (\ResEnginePeakGb\,GB) \\
+Start bis bereit (Modelle parallel geladen) & \ResStartS\,s \\
+Modelle auf der Platte & \ResModelsGb\,GB (Parakeet \ResParakeetGb\,GB, Qwen3-TTS \ResQwenGb\,GB) \\
+Python-Umgebung & \ResVenvGb\,GB \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Wie die Stimme gewählt wurde}\label{sec:wahl}
+
+Der Vorgänger sprach mit Kyutai Pocket TTS. Die Stimme klang deutlich synthetisch, und auf
+Deutsch hatten alle Stimmen außer einer einen englischen Akzent. Für \code{agent-voice-2} wurde
+deshalb im November 2026 gesucht und gemessen: rund ein Dutzend offene Modelle, die auf einem
+M1 Pro schnell genug für ein Gespräch sein könnten, auf denselben Testsätzen und mit denselben
+Maßen wie oben. Nach den Messwerten gewannen zwei: ZONOS3-Mini von Zyphra mit der mitgelieferten
+Stimme Liesel für Deutsch (kleinster Akzentabstand aller Kandidaten) und Phonon 31M von Gradium
+mit der Stimme Hadley für Englisch (die natürlichste von 37 mitgelieferten englischen Stimmen).
+Damit sprach der Sprachmodus zwei Sprachen mit zwei verschiedenen Sprecherinnen, und ZONOS3
+brauchte eigene Eingriffe (eine nachgerüstete Startmarke, eine längenabhängige
+Stopp-Verstärkung, einen frühen Stopp), damit es weder vor jedem Satz schwieg noch nach kurzen
+Sätzen erfundene Silben anhängte.
+
+Zwei Tage später fiel die Entscheidung trotzdem anders: Im Alltag gefiel die Butler-Stimme
+besser, die der Autor schon für seinen Assistenten Argus verwendete. Sie ist eine Stimme für
+beide Sprachen, hat einen eigenen Charakter, und das Modell dahinter (Qwen3-TTS) braucht keine
+Eingriffe am Laufzeitverhalten. Ab Version~1.0 ist sie die einzige Stimme; die anderen Backends,
+ihre Einstellungen und ihre Ansagen sind entfernt. \WahlFazit
+
+\section{Grenzen und Ausblick}
+
+\begin{itemize}
+\setlength{\itemsep}{0.1em}
+\item \textbf{Denkzeit.} Die Zeit bis zu Claudes erstem Wort ist vor allem Denkzeit des
+      Modells und schwankt von Stunde zu Stunde. Die Engine kann sie nur überbrücken (Quittung)
+      und verstecken (vorläufiges Einreichen), nicht verkürzen.
+\item \textbf{Fachwörter und Dateinamen} erkennt Parakeet schlechter als Alltagssprache
+      (\glqq READMI\grqq{} statt README). Claude deutet die meisten Fehler richtig und ist
+      angewiesen, vor Änderungen nachzufragen, wenn ein Name falsch klingt. Eine Beam-Suche mit
+      Wortverstärkung für die Dateinamen des Projekts ist eingebaut, aber aus, weil sie jede
+      Erkennung um 200 bis 300\,ms verlangsamt.
+\item \textbf{Englische Begriffe in deutschen Sätzen} spricht die Stimme deutsch gefärbt aus.
+\item \textbf{Regeln sind keine Garantie.} Claude hält sich meist an den Gesprächsstil;
+      Erklärungen und Zusammenfassungen werden trotzdem drei, vier Sätze lang (im deutschen Lauf
+      bis zu \EDeWordsMax{} Wörter), und Dateinamen nennt Claude, wenn sie die Antwort sind
+      (\glqq Die Datei notizen Punkt txt ist angelegt.\grqq).
+\item \textbf{Freigaben} erteilt man im Terminal; die Stimme sagt nur Bescheid.
+\item \textbf{Nur macOS auf Apple Silicon} (MLX); gemessen ist mit eingespeistem Audio, das
+      Gefühl mit echtem Mikrofon und echtem Raum ist nicht gemessen.
+\end{itemize}
+
+\textbf{Reproduzierbarkeit.} Quelltext, Tests, Messwerkzeuge, Eingaben und alle Ergebnisdateien
+liegen auf GitHub im Repository \code{FatAko/argus-voice}; jede Zahl in diesem Bericht schreibt
+\code{paper/make\_numbers.py} aus \code{bench/results} in \code{numbers.tex}.
+
+\section*{Literatur}
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{enumerate}[{[}1{]}]
+\setlength{\itemsep}{0.05em}
+\item\label{lit:stivers} T.~Stivers, N.\,J.~Enfield, P.~Brown u.\,a.: Universals and cultural variation in turn-taking in conversation. \emph{PNAS} 106(26), 2009, S.~10587--10592.
+\item\label{lit:silero} Silero Team: Silero VAD: pre-trained enterprise-grade Voice Activity Detector. GitHub, \url{https://github.com/snakers4/silero-vad}.
+\item\label{lit:parakeet} NVIDIA: Canary-1B-v2 \& Parakeet-TDT-0.6B-v3: Efficient and High-Performance Models for Multilingual ASR and AST. arXiv:2509.14128, 2025.
+\item\label{lit:fastconformer} D.~Rekesh, N.\,R.~Koluguri, S.~Kriman u.\,a.: Fast Conformer with Linearly Scalable Attention for Efficient Speech Recognition. ASRU 2023, arXiv:2305.05084.
+\item\label{lit:tdt} H.~Xu, F.~Jia, S.~Majumdar u.\,a.: Efficient Sequence Transduction by Jointly Predicting Tokens and Durations. ICML 2023, arXiv:2304.06795.
+\item\label{lit:granary} N.\,R.~Koluguri, M.~Sekoyan, G.~Zelenfroynd u.\,a.: Granary: Speech Recognition and Translation Dataset in 25 European Languages. arXiv:2505.13404, 2025.
+\item\label{lit:smartturn} Daily: Smart Turn, an open turn detection model. GitHub, \url{https://github.com/pipecat-ai/smart-turn}.
+\item\label{lit:qwen3tts} H.~Hu, X.~Zhu, T.~He u.\,a.: Qwen3-TTS Technical Report. arXiv:2601.15621, 2026.
+\item\label{lit:utmos} T.~Saeki, D.~Xin, W.~Nakata u.\,a.: UTMOS: UTokyo-SaruLab System for VoiceMOS Challenge 2022. arXiv:2204.02152, 2022.
+\item\label{lit:dnsmos} C.\,K.\,A.~Reddy, V.~Gopal, R.~Cutler: DNSMOS: A Non-Intrusive Perceptual Objective Speech Quality Metric to Evaluate Noise Suppressors. ICASSP 2021; P.835-Fassung: arXiv:2110.01763.
+\item\label{lit:voxlingua} J.~Valk, T.~Alumäe: VoxLingua107: a Dataset for Spoken Language Recognition. IEEE SLT 2021, arXiv:2011.12998.
+\item\label{lit:bartelds} M.~Bartelds, W.~de~Vries, F.~Sanal u.\,a.: Neural Representations for Modeling Variation in Speech. \emph{Journal of Phonetics} 92, 2022, arXiv:2011.12649.
+\item\label{lit:ecapa} B.~Desplanques, J.~Thienpondt, K.~Demuynck: ECAPA-TDNN: Emphasized Channel Attention, Propagation and Aggregation in TDNN Based Speaker Verification. Interspeech 2020, arXiv:2005.07143.
+\item\label{lit:mlx} A.~Hannun, J.~Digani, A.~Katharopoulos, R.~Collobert: MLX: Efficient and flexible machine learning on Apple silicon. GitHub, 2023, \url{https://github.com/ml-explore/mlx}.
+\item\label{lit:skantze} G.~Skantze: Turn-taking in Conversational Systems and Human-Robot Interaction: A Review. \emph{Computer Speech \& Language} 67, 2021, 101178.
+\end{enumerate}
+\endgroup
+
+\end{document}

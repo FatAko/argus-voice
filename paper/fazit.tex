@@ -1,0 +1,52 @@
+% Prose that depends on the measured outcome. Written by hand after the measurements;
+% every number in it is a macro from numbers.tex.
+
+\newcommand{\SelbsttestFazit}{%
+Durchgefallen ist eine Prüfung: das Unterbrechen trotz Lautsprecher-Echo. In \SelfBargeEchoOver{} von
+\SelfBargeEchoN{} Versuchen dauerte es vom ersten Laut bis zum Verstummen etwas länger als die
+angestrebten 300\,ms, und \SelfStopEcho{} Stopp-Befehle wurden als solche erkannt. Weil genau diese Prüfung
+schon im November knapp an der Grenze lag, wurde sie zweimal für sich wiederholt: Über alle
+\SelfEchoRuns{} Läufe liegen die Zeiten bei \SelfBargeEchoAllRange\,ms (Median
+\SelfBargeEchoAllMedian\,ms), \SelfBargeEchoAllOver{} Versuche über 300\,ms, und \SelfStopEchoAll{}
+Stopp-Befehle wurden als solche erkannt. Mit Kopfhörern sind es \SelfBargeHeadRange\,ms und
+\SelfStopHead. Die naheliegende Erklärung ist die Stimme: Der Butler spricht tief und männlich wie die
+Teststimme, sein Echo überlagert die Unterbrechung im selben Frequenzbereich, und Echounterdrückung,
+Sprachaktivität und Erkennung trennen beides schwerer als bei den hellen Stimmen vom November.
+Geprüft ist diese Erklärung nicht. Spürbar wird der Unterschied nur über Lautsprecher, und ein nicht
+erkannter Stopp-Befehl hält die Stimme trotzdem an; er wird dann als neue Äußerung an Claude gereicht.}
+
+\newcommand{\StimmeFazit}{%
+Auf Deutsch ist der Butler die natürlichste aller gemessenen Stimmen, mit überlappenden
+Konfidenzintervallen zu Voxtral und den unveränderten ZONOS3-Fassungen, und mit Abstand die am
+deutlichsten deutsche: Seine Sprach-ID liegt über der aller anderen Stimmen, beim Akzentabstand liegt
+er praktisch gleichauf mit Liesel und klar vor der alten Stimme. Auf Englisch dagegen bleibt er
+hinter Hadley zurück und erreicht nur die Natürlichkeit der alten Stimme; seine Sprach-ID ist dort
+die niedrigste aller natürlich klingenden Stimmen, was auf eine leichte Färbung hindeutet. Verständlich
+ist er in beiden Sprachen, Parakeet hört fast jedes Wort wieder. Langsamer ist der Butler beim ersten
+Tonstück: \VDeButlerChunk\,ms gegenüber \VDeLieselMarkerChunk\,ms bei Liesel mit Startmarke und \VEnHadleyChunk\,ms bei
+Hadley; im Gespräch fällt das kaum ins Gewicht, weil Quittung und Denkzeit davorliegen.}
+
+\newcommand{\WahlFazit}{%
+Die Messungen bestätigen die Entscheidung für Deutsch, die Sprache, in der der Sprachmodus vor allem
+benutzt wird, und zeigen ihren Preis im Englischen. Dafür klingt der Sprachmodus wie eine Person,
+auch wenn er mitten im Satz die Sprache wechselt. Dass am Ende das Ohr entschied und nicht die Tabelle,
+ist kein Widerspruch zu den Messungen: Sie sagen, was eine Stimme kann und kostet, nicht, mit welcher
+man jeden Tag sprechen möchte.}
+
+\newcommand{\EndeZuEndeFazit}{%
+Was die Engine selbst bestimmt, ist so schnell wie im November: Nach gut 0,2\,s ist der erste Laut zu
+hören, und nach rund 0,2\,s ist entschieden, dass die Äußerung fertig ist. Claudes eigene Worte kommen bei
+direkten Antworten \GainDeLatencyDirect\,ms (Deutsch) bzw. \GainEnLatencyDirect\,ms (Englisch) früher als
+im November, in Runden mit Werkzeugen \GainDeLatencyTools\,ms bzw. \GainEnLatencyTools\,ms. Den Gewinn
+erklären das Modell und der Gesprächsstil, nicht die Engine: Die Denkzeit bis zum ersten Text ist kürzer
+(\EDeThink{} statt \HDeThink\,ms, englisch \EEnThink{} statt \HEnThink\,ms), und weil die Antworten mit
+einem kurzen Satz beginnen, ist der erste deutsche Satz \GainDeTextToSentence\,ms früher fertig. Die
+Stimme braucht dagegen länger: Vom ersten Satz bis zum Ton vergehen beim Butler \EDeSentenceToSound\,ms,
+bei ZONOS3 waren es \HDeSentenceToSound\,ms und bei Phonon im Englischen nur \HEnSentenceToSound\,ms.
+Zwischen Entscheidung und Turn-Start vergehen jetzt \EDeDecisionToTurn{} statt \HDeDecisionToTurn\,ms;
+diese Zeit entsteht zwischen Engine und Modell (Mod, Claude Code und die Hooks der anderen aktiven
+Plugins), ihre Ursache ist nicht isoliert. Deutlich ist der Gesprächsstil: Die gesprochenen Antworten
+sind im Median \EDeWords{} statt \HDeWords{} Wörter lang (Englisch \EEnWords{} statt \HEnWords), und
+keine beginnt mehr mit einer Ansage. Schwach bleibt die Erkennung bei Abkürzungen und Fachwörtern:
+\glqq Was bedeutet die Abkürzung CI?\grqq{} kam auf Deutsch wieder als \glqq G\grqq{} an, und Claude
+fragte nach, statt zu raten.}
