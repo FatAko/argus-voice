@@ -10,7 +10,7 @@ const VIEW = {
   firstSoundMs: 190,
   level: 0.5,
   message: '',
-  engine: 'Parakeet · ZONOS3-Mini',
+  engine: 'Parakeet · Qwen3-TTS 0.6B (butler)',
 }
 
 const BAND = {
@@ -27,11 +27,11 @@ function stored(view: Record<string, unknown>) {
   return { value: { value: { shape: 'view-1', value: view }, version: 1 } }
 }
 
-test('die Statuszeile zeigt Zustand, Sprache, Mitschrift und Latenz', async ($, on) => {
+test('the status line shows state, language, transcript and latency', async ($, on) => {
   on('state.get', () => stored(VIEW))
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ type: 'Text', text: /hört zu/ }))?.text).toContain('hört zu')
+    expect((await ui.find({ type: 'Text', text: /listening/ }))?.text).toContain('listening')
     expect((await ui.find({ type: 'Text', text: /DE/ }))?.text).toContain('DE')
     expect((await ui.find({ type: 'Text', text: /Tests laufen/ }))?.text).toContain('Kannst du die Tests laufen lassen')
     expect((await ui.find({ type: 'Text', text: /1\.8 s/ }))?.text).toContain('1.8 s')
@@ -39,7 +39,7 @@ test('die Statuszeile zeigt Zustand, Sprache, Mitschrift und Latenz', async ($, 
   }
 })
 
-test('ausgeschaltet zeichnet der Mod nichts eigenes', async ($, on) => {
+test('when off, the mod draws nothing of its own', async ($, on) => {
   on('state.get', () => stored({ ...VIEW, status: 'off', heard: '', last: '', latencyMs: null }))
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
@@ -47,11 +47,11 @@ test('ausgeschaltet zeichnet der Mod nichts eigenes', async ($, on) => {
   })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
-  expect(await ui.find({ type: 'Text', text: /hört zu|bereit/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /listening|ready/ })).toBeUndefined()
   await ui.unmount()
 })
 
-test('ohne Einrichtung sagt /argus-voice, was zu tun ist (Umgebung außerhalb des Plugins)', async ($, on) => {
+test('without setup, /argus-voice says what to do (environment outside the plugin)', async ($, on) => {
   const looked: string[] = []
   on('command.register', () => ({ value: { command: 'argus-voice' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -66,13 +66,13 @@ test('ohne Einrichtung sagt /argus-voice, was zu tun ist (Umgebung außerhalb de
   expect(looked).toContain('/Users/test/.claude/argus-voice/venv/bin/python')
 })
 
-test('ausgeschaltet bleiben Auswahldialoge erlaubt', async ($, on) => {
+test('when off, choice dialogs stay allowed', async ($, on) => {
   on('tool.call', () => ({ result: { ok: true } }))
   const ran = await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
   expect('deny' in (ran as object)).toBe(false)
 })
 
-/** Startet den Sprachmodus mit einer gespielten Engine; `lines` sind ihre JSON-Zeilen auf stdout. */
+/** Starts voice mode with a fake engine; `lines` are its JSON lines on stdout. */
 async function startEngine($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], lines: () => AsyncGenerator<string>,
   env: Record<string, string> = {}) {
   const spawned: string[][] = []
@@ -102,7 +102,7 @@ async function startEngine($: Parameters<TestBody>[0], on: Parameters<TestBody>[
 }
 
 async function* none() {
-  // keine Ereignisse
+  // no events
 }
 
 test('a German system greets in German', async ($, on) => {
@@ -122,7 +122,7 @@ test('there is nothing to choose: no voice, backend or device reaches the engine
   }
 })
 
-test('Messlauf (ARGUS_VOICE_INJECT=1): Audio einspeisen, Lautsprecher stumm', async ($, on) => {
+test('measurement run (ARGUS_VOICE_INJECT=1): injected audio, silent output', async ($, on) => {
   const { serve } = await startEngine($, on, none, { ARGUS_VOICE_INJECT: '1' })
   expect(serve()).toContain('--inject')
   expect(serve()).toContain('--mute-output')

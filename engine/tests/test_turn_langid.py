@@ -1,4 +1,4 @@
-"""Satzende-Regeln, Stopp-Befehle und Sprache je Satz: beide Sprachen zugleich, ohne Einstellung."""
+"""End-of-turn rules, stop commands and the language of each sentence: both languages at once, without a setting."""
 import pytest
 
 from argus_voice.langid import detect
@@ -58,7 +58,7 @@ def test_decide(text, p, verdict):
 
 
 def test_decide_trusts_sound_when_clearly_unfinished():
-    # Parakeet hat „I would like …“ zu einem ganzen Satz ergänzt; Smart Turn hört: unfertig
+    # Parakeet completed "I would like ..." into a whole sentence; Smart Turn hears: unfinished
     assert decide(0.02, "I would like to do that.", R) == ("wait", R.wait_dangling)
     assert decide(0.12, "I would like to do that.", R)[1] == R.wait_incomplete
 
@@ -68,7 +68,7 @@ def test_decide_waits_longer_after_filler():
 
 
 def test_short_answer_is_provisional_with_short_confirmation():
-    # „Ja,“ kann noch „aber …“ folgen: vorläufig, Werkzeuge erst nach der kurzen Bestätigung
+    # "Ja," may still be followed by "aber ...": provisional, tools only after the short confirmation
     assert decide(0.1, "Ja.", R) == ("likely", R.short_confirm)
     assert R.short_confirm < R.confirm_pause
 

@@ -1,12 +1,12 @@
-"""Deutsch oder Englisch? Für einen Satz der Antwort oder eine Äußerung des Nutzers.
+"""German or English? For one sentence of the answer or one utterance of the user.
 
-Der Sprachmodus ist zweisprachig: Parakeet erkennt, was gesprochen wird, und Claude antwortet in der Sprache des
-Nutzers. Die Stimme muss je Satz wissen, in welcher Sprache sie ihn spricht (Aussprache, Zahlen, Satzmelodie).
+The voice mode is bilingual: Parakeet recognizes what is spoken, and Claude answers in the user's language. The
+voice has to know for each sentence which language to speak it in (pronunciation, numbers, intonation).
 
-Entschieden wird über Funktionswörter (Artikel, Pronomen, Hilfsverben, Präpositionen, Konjunktionen): Sie stehen in
-fast jedem Satz, sind kurz und je Sprache eindeutig. Inhaltswörter zählen nicht, weil deutsche Sätze voller
-englischer Fachwörter stecken („Ich habe den Pull Request gemergt“). Umlaute und ß sprechen für Deutsch. Ohne
-klaren Befund (kurze Sätze wie „Okay.“ oder „Super!“) gilt die Sprache des Gesprächs (``fallback``).
+The decision rests on function words (articles, pronouns, auxiliary verbs, prepositions, conjunctions): they occur in
+almost every sentence, are short and unambiguous per language. Content words do not count, because German sentences
+are full of English technical terms ("Ich habe den Pull Request gemergt"). Umlauts and ß point to German. Without a
+clear result (short sentences like "Okay." or "Super!") the language of the conversation applies (``fallback``).
 """
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ import re
 
 _WORD = re.compile(r"[A-Za-zÄÖÜäöüß']+")
 
-# Nur Wörter, die in der jeweils anderen Sprache nicht (oder kaum) als eigenes Wort vorkommen. Bewusst nicht dabei:
-# „in“, „an“, „so“, „was“, „will“, „hat“, „die“ (engl. „to die“), „also“, „man“, „war“, „bitte“ ist eindeutig.
+# Only words that do not (or hardly ever) occur as a word of their own in the other language. Deliberately left out:
+# "in", "an", "so", "was", "will", "also", "man". Kept although English has them too: "die", "war", "hat" - as German
+# article and auxiliaries they are far more frequent than "to die", "war" or "hat" in an English reply.
 GERMAN = frozenset("""
 der die des dem den das ein eine einer eines einem einen kein keine keinen keinem keiner
 ich du er wir ihr sie mich dich mir dir uns euch ihm ihn ihnen sich mein meine dein deine sein seine unser euer
@@ -41,12 +42,12 @@ here now today then there's let's let please thanks thank sure right alright don
 get got go goes going make makes made see look think know say said tell want need like
 """.split())
 
-# Kommen in beiden Listen vor und entscheiden darum nichts.
+# Occur in both lists and therefore decide nothing.
 _BOTH = GERMAN & ENGLISH
 
 
 def score(text: str) -> tuple[int, int]:
-    """(deutsche Hinweise, englische Hinweise) eines Textes."""
+    """(German hints, English hints) of a text."""
     de = en = 0
     for raw in _WORD.findall(text):
         w = raw.lower()
@@ -62,11 +63,11 @@ def score(text: str) -> tuple[int, int]:
 
 
 def detect(text: str, fallback: str = "de") -> str:
-    """'de' oder 'en'. Bei Gleichstand oder zu wenig Hinweisen gilt ``fallback`` (die Sprache des Gesprächs)."""
+    """'de' or 'en'. On a tie or with too few hints, ``fallback`` applies (the language of the conversation)."""
     de, en = score(text)
     if de == en:
         return fallback
-    # Ein einzelner Treffer gegen mehrere andere reicht nicht: „Ich habe den Build gestartet“ bleibt deutsch.
+    # A single hit against several others is not enough: "Ich habe den Build gestartet" stays German.
     if de > en:
         return "de" if de >= 1 else fallback
     return "en" if en >= 1 else fallback

@@ -1,10 +1,10 @@
-"""Wortverstärkung für Parakeet: Fachwörter beim Programmieren und die Dateinamen des Projekts.
+"""Word boosting for Parakeet: technical terms used in programming and the project's file names.
 
-Parakeet erkennt Alltagssprache sehr gut, verhört sich aber bei Begriffen, die im Training selten vorkamen („RIDME“
-statt README, „LjunktPi“ statt app punkt py). parakeet-mlx kann bei der Beam-Suche Wörter bevorzugen
-(``parakeet_mlx.boost``): Ein Zustandsautomat über die Zeichen der Hypothese gibt bekannten Wörtern einen Bonus auf die
-Log-Wahrscheinlichkeit. Das kostet Rechenzeit (Beam statt gierig) und kann bei zu hohem Gewicht Wörter herbeireden;
-Gewicht und Beam-Breite sind darum gemessen (``bench/asr_boost.py``).
+Parakeet recognizes everyday speech very well but mishears terms that were rare in training ("RIDME" instead of
+README, "LjunktPi" instead of app punkt py). parakeet-mlx can favor words during beam search
+(``parakeet_mlx.boost``): a state machine over the characters of the hypothesis gives known words a bonus on the
+log probability. That costs compute time (beam instead of greedy) and, with too high a weight, can talk words into
+the transcript; weight and beam width are therefore measured (``bench/asr_boost.py``).
 """
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ import re
 import subprocess
 from pathlib import Path
 
-# Allgemeine Fachwörter, wie man sie beim Programmieren sagt (Deutsch und Englisch gemischt, übliche Schreibweise).
+# General technical terms as people say them when programming (German and English mixed, usual spelling).
 GENERIC = [
-    # Werkzeuge, Dienste, Formate
+    # tools, services, formats
     "README", "Git", "GitHub", "GitLab", "Commit", "Commits", "Branch", "Branches", "Merge", "Rebase", "Pull Request",
     "Push", "Pull", "Checkout", "Stash", "Diff", "Repository", "Repo", "CI", "CD", "Pipeline", "Build", "Deploy",
     "Release", "Docker", "Container", "Kubernetes", "API", "REST", "JSON", "YAML", "TOML", "CSV", "HTML", "CSS",
@@ -26,11 +26,11 @@ GENERIC = [
     "Endpoint", "Webhook", "Frontend", "Backend", "Framework", "React", "Vue", "Svelte", "Django", "Flask", "FastAPI",
     "Next.js", "Vite", "Webpack", "Linter", "Debugger", "Breakpoint", "Stacktrace", "Refactoring", "Regex", "Cron",
     "OAuth", "JWT", "UUID", "UTF-8", "ASCII", "stdout", "stderr", "PID", "CPU", "GPU", "RAM", "SSD",
-    # deutsche Fachwörter
+    # German technical terms
     "Tupel", "Liste", "Funktion", "Methode", "Klasse", "Modul", "Paket", "Variable", "Parameter", "Rückgabewert",
     "Schleife", "Bedingung", "Ausnahme", "Fehlermeldung", "Datenbank", "Abhängigkeit", "Abhängigkeiten",
     "Umgebungsvariable", "Verzeichnis", "Ordner", "Datei", "Dateien", "Skript", "Unit-Test", "Tests", "Commit-Nachricht",
-    # Schreibweisen von Dateien
+    # how file names are written
     ".py", ".js", ".ts", ".md", ".json", ".txt", ".yaml", ".toml", ".sh", ".env", ".gitignore",
     "package.json", "pyproject.toml", "requirements.txt", "tsconfig.json",
 ]
@@ -39,7 +39,7 @@ _NAME_OK = re.compile(r"^[\w.\-+]{3,40}$")
 
 
 def project_terms(root: str | os.PathLike | None, limit: int = 150) -> list[str]:
-    """Datei- und Ordnernamen des Projekts (oberste Ebene und von Git verfolgte Dateien), höchstens ``limit``."""
+    """File and folder names of the project (top level and files tracked by Git), at most ``limit``."""
     if not root:
         return []
     base = Path(root)
@@ -85,7 +85,7 @@ def term_weights(files: list[str], weight: float = 3.0, file_weight: float | Non
 
 def booster_for(vocabulary: list[str], files: list[str] | None = None, weight: float = 3.0,
                 file_weight: float | None = None):
-    """Zustandsautomat für ``parakeet_mlx`` (``Beam(booster=...)``), oder None ohne Gewicht."""
+    """State machine for ``parakeet_mlx`` (``Beam(booster=...)``), or None if there is no weight."""
     if weight <= 0:
         return None
     from parakeet_mlx import boost

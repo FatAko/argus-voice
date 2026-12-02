@@ -1,14 +1,14 @@
-"""Sofort-Quittung: ein kurzes „Okay.“, während Claude noch nachdenkt.
+"""Instant acknowledgement: a short "Okay." while Claude is still thinking.
 
-Claude Code braucht vom Ende der Äußerung bis zum ersten eigenen Wort meist über eine Sekunde. Menschen überbrücken
-so etwas mit einem kurzen Laut. Die Stimme tut das mit einem vorberechneten Clip in der Sprache der Äußerung.
+From the end of the utterance to its own first word, Claude Code usually takes more than a second. People bridge such
+a gap with a short sound. The voice does this with a precomputed clip in the language of the utterance.
 
-Vorberechnet wird je Satz in mehreren Takes; behalten wird der Take, den Parakeet wortgetreu wiedererkennt und der
-am natürlichsten lang ist (kurze Texte sind für Sprachsynthese am schwierigsten: Ausreißer fängt diese Auswahl ab).
-Die Clips liegen im Zustandsordner, je Stimme, und werden beim nächsten Start nur geladen.
+Each phrase is precomputed in several takes; the take kept is the one that Parakeet recognizes word for word and
+whose length is the most natural (short texts are the hardest for speech synthesis: this selection catches outliers).
+The clips are kept in the state folder, per voice, and at the next start they are only loaded.
 
-Keine Quittung bei sehr kurzen Äußerungen („ja“, „danke“), bei Stopp-Befehlen, und nicht, wenn das Modell in letzter
-Zeit selbst schnell genug antwortet (dann wäre sie nur im Weg).
+No acknowledgement for very short utterances ("ja", "danke"), for stop commands, and not when the model has recently
+been answering fast enough by itself (then it would only be in the way).
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import numpy as np
 
 from .turn import is_short_answer, words_of
 
-# Bei Änderungen an Stimme, Stille-Gate, Pegel oder Stopp-Logik erhöhen: alte Clips werden dann neu berechnet.
+# Bump on changes to the voice, silence gate, level or stop logic: old clips are then computed again.
 PIPELINE = "v6-checked-takes"
 
 PHRASES = {
@@ -32,8 +32,8 @@ PHRASES = {
     "en": {"task": ["Okay.", "On it.", "Sure.", "Got it."], "question": ["One moment.", "Hm, let me see.", "Let me check."],
            "noted": ["Noted.", "Okay, noted."]},
 }
-# Kurzsätze, mit denen Antworten oft beginnen: vorberechnet und geprüft, weil kurze Texte für Sprachsynthese am
-# schwierigsten sind (ZONOS3 spricht nach ein, zwei Wörtern sonst gern erfundene Silben weiter).
+# Short phrases that replies often begin with: precomputed and checked, because short texts are the hardest for
+# speech synthesis (otherwise a voice may add invented syllables after one or two words).
 SHORT_PHRASES = {
     "de": ["Okay.", "Klar.", "Ja.", "Nein.", "Gern.", "Gerne.", "Alles klar.", "Verstanden.", "Super.", "Genau.",
            "Stimmt.", "Danke.", "Gern geschehen.", "Fertig.", "Erledigt.", "Kein Problem.", "Gute Frage.", "Ich höre.",
@@ -44,14 +44,14 @@ SHORT_PHRASES = {
 }
 
 
-# Wie Parakeet einzelne kurze Wörter ohne Zusammenhang gern verhört (der Ton ist dabei richtig)
+# How Parakeet tends to mishear single short words without context (the sound itself is right)
 _ASR_SAME = {"yeah": "ja", "yah": "ja", "ya": "ja", "gerne": "gern", "okey": "okay", "ok": "okay"}
 
 
 def words_close(heard: str, phrase: str) -> bool:
-    """Hat Parakeet im Wesentlichen den Satz gehört? Gleich viele Wörter; ein einzelnes Wort ohne Zusammenhang zählt
-    immer (Parakeet rät dann oft: „Ja“ → „Yeah“, „Gern“ → „Again“), sonst darf höchstens ein Wort leicht abweichen
-    („committe“ → „commit“). Angehängte oder fehlende Wörter zählen nie."""
+    """Did Parakeet essentially hear the phrase? Same number of words; a single word without context always passes
+    (Parakeet often guesses then: "Ja" → "Yeah", "Gern" → "Again"), otherwise at most one word may differ slightly
+    ("committe" → "commit"). Extra or missing words never pass."""
     import difflib
 
     a = [_ASR_SAME.get(w, w) for w in words_of(heard)]
@@ -67,28 +67,28 @@ def words_close(heard: str, phrase: str) -> bool:
 
 
 def clip_problem(audio: np.ndarray, rate: int, phrase: str, heard: str) -> str | None:
-    """Warum ein Take nicht in den Vorrat darf, oder None.
+    """Why a take may not go into the phrase cache, or None.
 
-    - Parakeet hört nicht den Satz (fehlende, falsche oder angehängte Wörter; bekannte Verwechsler zählen nicht).
-    - Nach einer Pause von mehr als 0,3 s kommt noch ein Laut: ZONOS3 hängt nach kurzen Sätzen manchmal ein Fantasie-
-      wort an, das Parakeet nicht immer als Wort mitschreibt („Ich höre. … espier“).
+    - Parakeet does not hear the phrase (missing, wrong or extra words; known mix-ups do not count).
+    - After a pause of more than 0.3 s another sound follows: speech synthesis sometimes appends a made-up word to a
+      short phrase, and Parakeet does not always transcribe it as a word ("Ich höre. ... espier").
     """
     if not words_close(heard, phrase):
-        return "Wortlaut"
+        return "wording"
     hop = max(1, int(0.01 * rate))
     if len(audio) < 2 * hop:
-        return "leer"
+        return "empty"
     frames = audio[: len(audio) // hop * hop].reshape(-1, hop)
     loud = 20 * np.log10(np.sqrt(np.mean(frames ** 2, axis=1)) + 1e-9) > -45.0
     idx = np.flatnonzero(loud)
     if not len(idx):
-        return "stumm"
+        return "silent"
     gaps = np.diff(idx)
     for i, g in enumerate(gaps):
-        if g > 30:  # mehr als 0,3 s Stille …
+        if g > 30:  # more than 0.3 s of silence ...
             after = idx[i + 1:]
-            if len(after) >= 6:  # … und danach noch mindestens 60 ms Ton
-                return "Laut nach Pause"
+            if len(after) >= 6:  # ... followed by at least 60 ms of sound
+                return "sound after pause"
     return None
 
 
@@ -111,7 +111,7 @@ _QWORDS = {"was", "wie", "warum", "wieso", "weshalb", "wo", "wann", "wer", "welc
 
 
 def classify(text: str, lang: str) -> str | None:
-    """'task', 'question' oder None (keine Quittung)."""
+    """'task', 'question' or None (no acknowledgement)."""
     w = words_of(text)
     if len(w) < 2 or is_short_answer(text):
         return None
@@ -131,15 +131,15 @@ class Acknowledger:
         self.takes = takes
         self.state_dir = state_dir
         self.clips: dict[tuple[str, str], np.ndarray] = {}
-        self._index: dict[tuple[str, str], np.ndarray] = {}  # (Sprache, phrase_key) -> Ton
-        self.made = 0  # in diesem Lauf neu berechnete Sätze
-        self.progress = progress  # Rückmeldung je neu berechnetem Satz (Einrichtung)
+        self._index: dict[tuple[str, str], np.ndarray] = {}  # (language, phrase_key) -> sound
+        self.made = 0  # phrases newly computed in this run
+        self.progress = progress  # callback per newly computed phrase (setup)
         self._cycle = {key: itertools.cycle(v) for lang, d in PHRASES.items() for key, v in
                        ((f"{lang}:{k}", lst) for k, lst in d.items())}
-        self.recent_latency: list[float] = []  # Sprechende bis erster Ton von Claude, letzte Runden
+        self.recent_latency: list[float] = []  # end of speech to Claude's first sound, recent rounds
         self.ready = threading.Event()
-        # Der Vorrat (Quittungen, Kurzsätze, Werkzeug-Ansagen) wird immer geladen; ``enabled`` schaltet nur die
-        # Quittungen selbst ab.
+        # The phrase cache (acknowledgements, short phrases, tool announcements) is always loaded; ``enabled`` only
+        # switches off the acknowledgements themselves.
         threading.Thread(target=self._prepare, name="ack", daemon=True).start()
 
     def _cache_path(self, lang: str, phrase: str) -> Path | None:
@@ -149,8 +149,8 @@ class Acknowledger:
         return self.state_dir / "phrases" / f"{key}.npy"
 
     def _best_take(self, phrase: str, lang: str) -> np.ndarray:
-        """Bis zu ``takes`` Takes, bei Bedarf drei weitere; nur einwandfreie zählen (``clip_problem``). Gibt es keinen,
-        bleibt der Satz aus dem Vorrat (leeres Array) und wird im Gespräch live gesprochen."""
+        """Up to ``takes`` takes, three more if needed; only flawless ones count (``clip_problem``). If there is none,
+        the phrase stays out of the cache (empty array) and is spoken live in the conversation."""
         if self.asr is None:
             takes = [self.voice.synthesize(phrase, lang) for _ in range(self.takes)]
             takes = [t for t in takes if len(t)]
@@ -171,7 +171,7 @@ class Acknowledger:
         if not good:
             return np.zeros(0, dtype=np.float32)
         med = statistics.median(len(t) for t in good)
-        return min(good, key=lambda t: abs(len(t) - med))  # der Take mit der typischsten Länge
+        return min(good, key=lambda t: abs(len(t) - med))  # the take with the most typical length
 
     def _add(self, lang: str, phrase: str, audio: np.ndarray) -> None:
         self.clips[(lang, phrase)] = audio
@@ -190,7 +190,7 @@ class Acknowledger:
                             self._add(lang, phrase, np.load(path))
                             continue
                         audio = self._best_take(phrase, lang).astype(np.float32)
-                        self._add(lang, phrase, audio)  # leer: kein einwandfreier Take, wird live gesprochen
+                        self._add(lang, phrase, audio)  # empty: no flawless take, spoken live
                         self.made += 1
                         if self.progress is not None:
                             self.progress(lang, phrase)
@@ -201,7 +201,7 @@ class Acknowledger:
             self.ready.set()
 
     def choose(self, text: str, lang: str, busy: bool = False, interrupted: bool = False) -> str | None:
-        """Die Quittung für eine Äußerung, oder None."""
+        """The acknowledgement for an utterance, or None."""
         if not self.enabled:
             return None
         if busy and not interrupted:
@@ -210,7 +210,7 @@ class Acknowledger:
         kind = classify(text, lang)
         if kind is None:
             return None
-        # antwortet das Modell zuletzt durchweg schnell (unter 0,9 s), stört eine Quittung eher
+        # if the model recently answered fast every time (under 0.9 s), an acknowledgement tends to get in the way
         if len(self.recent_latency) >= 3 and max(self.recent_latency[-3:]) < 0.9:
             return None
         phrase = next(self._cycle[f"{lang}:{kind}"])
@@ -220,8 +220,8 @@ class Acknowledger:
         return self.clips.get((lang, phrase))
 
     def short_clip(self, text: str, lang: str) -> np.ndarray | None:
-        """Ein vorberechneter Satz (Kurzsatz, Quittung, Werkzeug-Ansage), der wortgleich zu ``text`` passt
-        (Satzzeichen und Groß/klein egal), sonst None."""
+        """A precomputed phrase (short phrase, acknowledgement, tool announcement) that matches ``text`` word for word
+        (punctuation and case do not matter), else None."""
         key = phrase_key(text)
         if not key or len(key.split()) > 8:
             return None

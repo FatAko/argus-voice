@@ -1,4 +1,4 @@
-"""Tests für argus_voice.normalize_en: englische Sätze so ausschreiben, wie ein Amerikaner sie vorliest."""
+"""Tests for argus_voice.normalize_en: spell out English sentences the way an American reads them aloud."""
 import re
 import time
 
@@ -7,10 +7,10 @@ import pytest
 from argus_voice.normalize_en import cardinal, digits, normalize_en, ordinal, year
 
 
-# ------------------------------------------------------------------------------------------------ Zahlwörter
+# ------------------------------------------------------------------------------------------------ Number words
 @pytest.mark.parametrize("n, expected", [
     (0, "zero"), (7, "seven"), (13, "thirteen"), (21, "twenty-one"), (99, "ninety-nine"),
-    (100, "one hundred"), (110, "one hundred ten"),  # amerikanisch: kein „and“
+    (100, "one hundred"), (110, "one hundred ten"),  # American: no "and"
     (1001, "one thousand one"), (3000, "three thousand"),
     (1_250_000, "one million two hundred fifty thousand"),
     (2_000_000_000, "two billion"), (-7, "minus seven"),
@@ -41,7 +41,7 @@ def test_digits():
     assert digits("4-5") == "four five"
 
 
-# ------------------------------------------------------------------------------------------------ Ganze Sätze, exakt
+# ----------------------------------------------------------------------------------------------- Whole sentences, exact
 NUMBERS = [
     ("3,000", "three thousand"),
     ("1,250,000", "one million two hundred fifty thousand"),
@@ -53,7 +53,7 @@ NUMBERS = [
     ("1,234.56", "one thousand two hundred thirty-four point five six"),
     ("12345", "twelve thousand three hundred forty-five"),
     ("007", "zero zero seven"),
-    ("ID 1234567", "ID one two three four five six seven"),  # lange Zahl ohne Kommas: Kennung
+    ("ID 1234567", "ID one two three four five six seven"),  # long number without commas: identifier
     ("You have 1 new message.", "You have one new message."),
     ("Batch size 32, learning rate 0.001.", "Batch size thirty-two, learning rate zero point zero zero one."),
 ]
@@ -123,7 +123,7 @@ DATES = [
     ("Nov 14, 2026", "November fourteenth, twenty twenty-six"),
     ("14 Nov 2026", "November fourteenth, twenty twenty-six"),
     ("11/14/2026", "November fourteenth, twenty twenty-six"),
-    ("14/11/2026", "November fourteenth, twenty twenty-six"),  # Tag > 12: europäische Reihenfolge
+    ("14/11/2026", "November fourteenth, twenty twenty-six"),  # day > 12: European order
     ("On 14.11.2026 we launch.", "On November fourteenth, twenty twenty-six we launch."),
     ("Released 2026-11-17.", "Released November seventeenth, twenty twenty-six."),
     ("Version 2.0 shipped on March 3rd, 2025.", "Version two point zero shipped on March third, twenty twenty-five."),
@@ -193,7 +193,7 @@ PHONES = [
     ("+49 241 123456", "plus four nine, two four one, one two three four five six"),
     ("0241 123456", "zero two four one, one two three four five six"),
     ("Call me at 555-0123.", "Call me at five five five, zero one two three."),
-    ("lines 100-1000", "lines one hundred to one thousand"),  # kein Telefon-Wort: Bereich
+    ("lines 100-1000", "lines one hundred to one thousand"),  # no phone word: range
 ]
 
 UNITS = [
@@ -333,7 +333,7 @@ def test_normalize_exact(text, expected):
     assert normalize_en(text) == expected
 
 
-# ------------------------------------------------------------------------------------------------ Unverändert
+# ------------------------------------------------------------------------------------------------ Unchanged
 UNCHANGED = [
     "",
     "Hello, how are you?",
@@ -355,7 +355,7 @@ def test_text_without_work_stays_identical(text):
     assert normalize_en(text) == text
 
 
-# ------------------------------------------------------------------------------------------------ Eigenschaften
+# ------------------------------------------------------------------------------------------------ Properties
 CORPUS = [text for text, _ in EXACT] + [
     "The server runs on port three thousand.",
     "Today is Tuesday, November 17, 2026, and it is 18:57.",
@@ -409,10 +409,10 @@ def test_mixed_sentence():
 
 
 def test_fast_enough_for_streaming():
-    # Läuft für jeden gestreamten Satz: im Mittel deutlich unter einer Millisekunde.
+    # Runs for every streamed sentence: well under a millisecond on average.
     texts = CORPUS * 5
     start = time.perf_counter()
     for text in texts:
         normalize_en(text)
     mean = (time.perf_counter() - start) / len(texts)
-    assert mean < 0.001, f"{mean * 1e3:.2f} ms je Satz"
+    assert mean < 0.001, f"{mean * 1e3:.2f} ms per sentence"

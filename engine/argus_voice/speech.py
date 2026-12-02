@@ -1,17 +1,17 @@
-"""Sprachausgabe: Aus dem Textstrom des Modells wird Ton, Satz für Satz, während der Text noch entsteht.
+"""Speech output: the model's text stream becomes sound, sentence by sentence, while the text is still coming in.
 
-    Text-Deltas ─► Codeblöcke weg ─► Satz-Zerleger ─► sprechbar ─► Sprache je Satz ─► Normalisierung ─► Stimme
-                                                                                                         │
-                                                                         Lautsprecher ◄─ Tonsitzung ◄────┘
+    text deltas ─► drop code blocks ─► sentence splitter ─► speakable ─► language per sentence ─► normalize ─► voice
+                                                                                                                 │
+                                                                               loudspeaker ◄─ audio session ◄────┘
 
-Eine *Antwort* (``Reply``) ist alles, was zu einem Turn von Claude gehört (über alle Schritte und Werkzeuge hinweg),
-oder ein fester Text (Begrüßung, Quittung, Werkzeug-Ansage, Hinweis). Alle Antworten laufen in einer *Tonsitzung*
-nacheinander: Quittung, Ansage und Claudes Antwort schließen nahtlos aneinander an. ``stop`` beendet die Sitzung.
+A *reply* (``Reply``) is everything that belongs to one turn of Claude (across all steps and tools), or a fixed text
+(greeting, acknowledgement, tool announcement, notice). All replies run one after another in one *audio session*:
+acknowledgement, announcement and Claude's reply follow each other seamlessly. ``stop`` ends the session.
 
-Neu gegenüber dem Vorgänger:
-- **Zweisprachig:** Jeder Satz wird in seiner Sprache gesprochen (``langid``, Rückfall: Sprache der Antwort).
-- **Halten:** Eine Antwort auf eine *vorläufige* Äußerung wird schon berechnet, aber erst nach ``release`` hörbar.
-  Wird die Äußerung zurückgezogen, verschwindet die Antwort spurlos (``cancel``).
+New compared with the predecessor:
+- **Bilingual:** every sentence is spoken in its own language (``langid``, fallback: the language of the reply).
+- **Holding:** a reply to a *provisional* utterance is already computed, but becomes audible only after ``release``.
+  If the utterance is retracted, the reply disappears without a trace (``cancel``).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ _WORD = re.compile(r"[A-Za-zÄÖÜäöüß0-9]{2,}")
 
 
 def normalize(text: str, lang: str) -> str:
-    """Zahlen, Daten, Einheiten, Abkürzungen ausschreiben, in der Sprache des Satzes."""
+    """Writes out numbers, dates, units and abbreviations, in the language of the sentence."""
     try:
         if lang == "en":
             from .normalize_en import normalize_en
@@ -49,7 +49,7 @@ def normalize(text: str, lang: str) -> str:
 
 @dataclass
 class Clip:
-    """Fertig berechneter Ton (Quittung), der ohne Stimme sofort abgespielt wird."""
+    """Precomputed sound (acknowledgement) that is played at once, without the voice."""
 
     text: str
     audio: np.ndarray
@@ -58,19 +58,19 @@ class Clip:
 
 @dataclass
 class Session:
-    """Eine zusammenhängende Tonausgabe (eine Marke im Wiedergabepuffer)."""
+    """One continuous audio output (one token in the playback buffer)."""
 
     token: int
-    sentences: list = field(default_factory=list)  # (Start in s innerhalb der Sitzung, Text, Antwort-Id)
-    enqueued: float = 0.0  # so viele Sekunden Ton sind eingereiht
+    sentences: list = field(default_factory=list)  # (start in s within the session, text, reply id)
+    enqueued: float = 0.0  # this many seconds of sound are queued
 
     def spoken_text(self, played: float, rid: str | None = None) -> str:
         return " ".join(t for start, t, r in self.sentences if start < played - 0.05 and (rid is None or r == rid))
 
 
-CLIP_KINDS = ("ack", "notice", "say")  # kurze Einwürfe der Engine: darüber hinwegzureden unterbricht Claude nicht
+CLIP_KINDS = ("ack", "notice", "say")  # the engine's short interjections: talking over them does not interrupt Claude
 
-# Zeitprotokoll je Satz (nur für Messläufe): ARGUS_VOICE_TIMING_LOG=<Datei>
+# timing log per sentence (only for measurement runs): ARGUS_VOICE_TIMING_LOG=<file>
 _TIMING_LOG = os.environ.get("ARGUS_VOICE_TIMING_LOG")
 
 
@@ -90,7 +90,7 @@ class Reply:
     kind: str  # "turn" | "say" | "ack" | "notice"
     lang: str = "de"
     held: bool = False
-    t_ref: float | None = None  # Sprechende der Äußerung, auf die geantwortet wird (für die Latenz)
+    t_ref: float | None = None  # end of speech of the utterance being replied to (for the latency)
     session: Session | None = None
     cancel: threading.Event = field(default_factory=threading.Event)
     released: threading.Event = field(default_factory=threading.Event)
@@ -98,7 +98,7 @@ class Reply:
     t_first_text: float | None = None
     t_first_sentence: float | None = None
     t_first_enqueue: float | None = None
-    t_audible: float | None = None  # wann der erste Ton hörbar wird (Einreihen + Puffer davor + Ausgabelatenz)
+    t_audible: float | None = None  # when the first sound becomes audible (enqueue + buffer before it + output latency)
     t_first_audible: float | None = None  # when the first sentence becomes audible (set once, for the latency)
     first_start: float | None = None
     text_done: bool = False
@@ -109,15 +109,15 @@ class Reply:
 
     def __post_init__(self) -> None:
         self.fence = CodeFenceFilter()
-        # Bei Claudes Antworten zählt der erste Ton: den ersten Halbsatz schon am ersten Komma sprechen, wenn er
-        # mindestens vier Wörter hat („Die Hauptstadt von Australien ist Canberra,“), wie beim Vorgänger.
+        # In Claude's replies the first sound counts: speak the first clause already at the first comma if it has
+        # at least four words ("Die Hauptstadt von Australien ist Canberra,"), as the predecessor did.
         self.chunker = SentenceChunker(first_clause_words=4 if self.kind == "turn" else 0, max_chars=220, min_words=1)
         if not self.held:
             self.released.set()
 
 
 class Speaker:
-    """Nimmt Text entgegen, spricht ihn mit ``voice`` und spielt ihn über ``audio`` ab."""
+    """Takes text, speaks it with ``voice`` and plays it through ``audio``."""
 
     def __init__(self, audio, voice, on_event=None, sentence_gap: float = 0.22, clause_gap: float = 0.08,
                  max_seconds: float = 150.0, lang: str = "de", phrases=None):
@@ -128,8 +128,8 @@ class Speaker:
         self.sentence_gap = sentence_gap
         self.clause_gap = clause_gap
         self.max_seconds = max_seconds
-        self.lang = lang  # Sprache des Gesprächs (letzte Äußerung des Nutzers)
-        self.phrases = phrases  # vorberechnete Kurzsätze (Acknowledger), oder None
+        self.lang = lang  # language of the conversation (the user's last utterance)
+        self.phrases = phrases  # precomputed short phrases (Acknowledger), or None
         self.lock = threading.RLock()
         self.session: Session | None = None
         self.replies: dict[str, Reply] = {}
@@ -139,10 +139,10 @@ class Speaker:
         self._worker = threading.Thread(target=self._run, name="tts", daemon=True)
         self._worker.start()
 
-    # ------------------------------------------------------------------------------------------ Zustand
+    # ------------------------------------------------------------------------------------------ State
     @property
     def speaking(self) -> bool:
-        """True, solange Ton zu hören ist oder freigegebene Sätze auf ihre Stimme warten."""
+        """True while sound is audible or released sentences are still waiting for the voice."""
         with self.lock:
             busy = any(r.pending > 0 and r.released.is_set() for r in self.replies.values() if not r.cancel.is_set())
         return busy or self.audio.audible
@@ -153,9 +153,9 @@ class Speaker:
             return s.spoken_text(self.audio.response_played_seconds, rid) if s else ""
 
     def audible_kind(self) -> str | None:
-        """Art der Antwort, die gerade zu hören ist oder als Nächstes kommt ("turn", "ack", "notice" …), oder None.
+        """Kind of the reply that is audible now or comes next ("turn", "ack", "notice" ...), or None.
 
-        Abgebrochene Antworten zählen nicht: Läuft noch der Rest einer verworfenen Quittung, zählt, was danach kommt.
+        Cancelled replies do not count: if the rest of a dropped acknowledgement is still playing, what follows counts.
         """
         with self.lock:
             s = self.session
@@ -170,10 +170,10 @@ class Speaker:
             return pending[0].kind if pending else None
 
     def drop_clips(self) -> None:
-        """Laufende Quittungen, Hinweise und die Begrüßung abbrechen; Claudes Antworten bleiben unberührt.
+        """Cancels running acknowledgements, notices and the greeting; Claude's replies stay untouched.
 
-        Steht im Puffer kein Ton einer anderen Antwort mehr an, verstummt die Stimme sofort; sonst läuft der kurze Rest
-        der Quittung aus und Claudes Ton folgt.
+        If no sound of another reply is left in the buffer, the voice goes silent at once; otherwise the short rest of
+        the acknowledgement plays out and Claude's sound follows.
         """
         with self.lock:
             clips = [r for r in self.replies.values() if r.kind in CLIP_KINDS and not r.cancel.is_set()]
@@ -193,7 +193,7 @@ class Speaker:
             self.session = None
 
     def recent_sentences(self, ahead: float = 0.5, n: int = 2) -> list[str]:
-        """Der gerade gesprochene und der vorige Satz (für die Echo-Erkennung)."""
+        """The sentence being spoken now and the one before it (for echo detection)."""
         with self.lock:
             s = self.session
             if s is None:
@@ -201,7 +201,7 @@ class Speaker:
             played = self.audio.response_played_seconds
             return [t for start, t, _ in s.sentences if start < played + ahead][-n:]
 
-    # ------------------------------------------------------------------------------------------ Antworten
+    # ------------------------------------------------------------------------------------------ Replies
     def _current_session(self) -> Session:
         with self.lock:
             if self.session is None:
@@ -224,7 +224,7 @@ class Speaker:
             return reply
 
     def release(self, rid: str) -> None:
-        """Eine gehaltene Antwort darf jetzt hörbar werden."""
+        """A held reply may now become audible."""
         reply = self.replies.get(rid)
         if reply is not None:
             reply.released.set()
@@ -242,7 +242,7 @@ class Speaker:
             self._emit(reply, sentence)
 
     def flush(self, rid: str) -> None:
-        """Ein Textblock ist zu Ende (Claude ruft gleich ein Werkzeug auf): Angefangenes jetzt sprechen."""
+        """A text block has ended (Claude is about to call a tool): speak the unfinished rest now."""
         reply = self.replies.get(rid)
         if reply is None or reply.cancel.is_set():
             return
@@ -259,7 +259,7 @@ class Speaker:
             _timing(ev="ende", rid=rid, t=round(time.monotonic(), 3))
         self.flush(rid)
         reply.text_done = True
-        self._q.put((reply, None))  # Endmarke
+        self._q.put((reply, None))  # end marker
 
     def say(self, text: str, kind: str = "say", t_ref: float | None = None, lang: str | None = None) -> Reply:
         reply = self.begin(kind=kind, t_ref=t_ref, lang=lang)
@@ -286,13 +286,13 @@ class Speaker:
             reply.t_first_sentence = time.monotonic()
         if _TIMING_LOG:
             _timing(ev="satz", rid=reply.rid, text=sentence[:40], t=round(time.monotonic(), 3))
-        # vorgezogener erster Halbsatz („…ist Canberra,“): danach nur eine kurze Atempause, kein Satzende
+        # first clause spoken early ("...ist Canberra,"): only a short breath pause after it, not a sentence end
         clause = sentence.rstrip().endswith((",", ";", ":", "–", "—"))
         reply.pending += 1
         self._q.put((reply, (text, lang, clause, time.monotonic())))
 
     def cancel(self, rid: str) -> None:
-        """Eine Antwort abbrechen; hat sie schon Ton im Puffer, verstummt die Stimme sofort (Esc, Rückzug)."""
+        """Cancels a reply; if it already has sound in the buffer, the voice goes silent at once (Esc, retraction)."""
         with self.lock:
             reply = self.replies.get(rid)
             if reply is None:
@@ -304,7 +304,7 @@ class Speaker:
                 self.session = None
 
     def stop(self) -> str:
-        """Sofort verstummen, alle Antworten verwerfen; liefert, was von der letzten Antwort zu hören war."""
+        """Goes silent at once and drops all replies; returns what could be heard of the last reply."""
         with self.lock:
             spoken = self.spoken_text()
             for r in self.replies.values():
@@ -314,7 +314,7 @@ class Speaker:
             self.session = None
             return spoken
 
-    # ------------------------------------------------------------------------------------------ Arbeits-Thread
+    # ------------------------------------------------------------------------------------------ Worker thread
     def _run(self) -> None:
         while True:
             item = self._q.get()
@@ -329,10 +329,10 @@ class Speaker:
                 if reply.cancel.is_set() or reply.seconds > self.max_seconds:
                     continue
                 self._speak(reply, payload)
-            except Exception as exc:  # die Stimme darf nie sterben
-                self.on_event("error", text=f"Sprachausgabe: {type(exc).__name__}: {exc}")
+            except Exception as exc:  # the voice must never die
+                self.on_event("error", text=f"Speech output: {type(exc).__name__}: {exc}")
             finally:
-                reply.pending -= 1  # erst nach dem Sprechen: „speaking“ gilt auch, solange der Satz noch entsteht
+                reply.pending -= 1  # only after speaking: "speaking" also holds while the sentence is being generated
 
     def _speak(self, reply: Reply, payload) -> None:
         clause, t_emit = False, time.monotonic()
@@ -343,7 +343,7 @@ class Speaker:
             sentence, lang, clause, t_emit = payload
             rate = self.rate
             cached = self.phrases.short_clip(sentence, lang) if self.phrases is not None else None
-            if cached is not None:  # geprüfter Kurzsatz: sofort und ohne Risiko
+            if cached is not None:  # checked short phrase: at once and without risk
                 chunks = [cached[i:i + 2400] for i in range(0, len(cached), 2400)]
             else:
                 chunks = self.voice.stream(normalize(sentence, lang), lang, reply.cancel)
@@ -374,7 +374,7 @@ class Speaker:
                     if reply.first_start is None:
                         reply.first_start = session.enqueued
                         reply.t_first_enqueue = time.monotonic()
-                        # hörbar wird es, wenn alles davor Eingereihte gespielt ist (Quittung, voriger Satz)
+                        # audible once everything queued before it has played (acknowledgement, previous sentence)
                         reply.t_audible = reply.t_first_enqueue + self.audio.buffered_seconds + self.audio.out_latency
                         self.on_event("reply_audio_start", reply=reply)
                 self.audio.play(c, rate, session.token)
@@ -385,7 +385,7 @@ class Speaker:
             if not len(chunk) or reply.cancel.is_set():
                 return
             if not reply.released.is_set():
-                held.append(chunk)  # vorrechnen, aber noch nicht hörbar
+                held.append(chunk)  # compute ahead, but not audible yet
                 return
             if held:
                 emit(held)
@@ -397,9 +397,9 @@ class Speaker:
                 return
             out(chunk)
             while self.audio.buffered_seconds > 8.0 and not reply.cancel.is_set():
-                time.sleep(0.03)  # nicht beliebig weit vorausrechnen
+                time.sleep(0.03)  # do not compute arbitrarily far ahead
         if held:
-            while not reply.released.wait(0.05):  # gehaltene Antwort: auf Freigabe oder Abbruch warten
+            while not reply.released.wait(0.05):  # held reply: wait for release or cancellation
                 if reply.cancel.is_set():
                     return
             if reply.cancel.is_set():
@@ -416,7 +416,7 @@ class Speaker:
         session.enqueued += len(silence) / rate
 
     def first_audio_time(self, reply: Reply) -> float | None:
-        """Wann der erste Ton dieser Antwort aus dem Lautsprecher kam (monotone Uhr), sofern bekannt."""
+        """When the first sound of this reply came out of the loudspeaker (monotonic clock), if known."""
         if reply.first_start is None:
             return None
         if reply.t_audible is not None:

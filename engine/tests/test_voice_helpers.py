@@ -1,4 +1,4 @@
-"""Stille am Anfang und am Ende: Pausen im Satz bleiben, Stille am Ende fällt weg."""
+"""Silence at the start and at the end: pauses within a sentence stay, silence at the end is dropped."""
 import numpy as np
 
 from argus_voice.voice import gate_leading_silence, trim_trailing_silence
@@ -25,7 +25,7 @@ def test_trailing_silence_is_trimmed():
     out = np.concatenate(list(trim_trailing_silence(chunks_of(x), RATE)))
     assert len(out) <= int(0.5 * RATE) + int(0.045 * RATE)
     assert len(out) >= int(0.49 * RATE)
-    assert abs(out[-1]) < 1e-3  # ausgeblendet, kein Knacken
+    assert abs(out[-1]) < 1e-3  # faded out, no click
 
 
 def test_inner_pause_is_kept():
@@ -38,7 +38,7 @@ def test_inner_pause_is_kept():
 def test_long_inner_pause_is_shortened():
     x = np.concatenate([tone(0.3), silence(1.5), tone(0.3)])
     out = np.concatenate(list(trim_trailing_silence(chunks_of(x), RATE)))
-    # gekürzt wird die Stille zwischen den Stücken; im Stück mit dem neuen Einsatz bleibt höchstens ein Stück (80 ms)
+    # the silence between the chunks is shortened; in the chunk where sound resumes, at most one chunk (80 ms) stays
     assert len(out) <= int((0.6 + 0.7 + 0.08) * RATE)
     assert len(out) < len(x) - int(0.6 * RATE)
 
@@ -50,7 +50,7 @@ def test_all_silent_yields_almost_nothing():
 
 
 def test_streaming_does_not_delay_loud_audio():
-    # der laute Teil des ersten Stücks kommt sofort, nicht erst nach dem nächsten Stück
+    # the loud part of the first chunk comes out at once, not only after the next chunk
     gen = trim_trailing_silence(iter([tone(0.08), tone(0.08)]), RATE)
     first = next(gen)
     assert len(first) >= int(0.07 * RATE)
@@ -69,9 +69,9 @@ def test_clip_problem_flags_sound_after_pause():
     clean = np.concatenate([tone(0.6), silence(0.1)])
     assert clip_problem(clean, rate, "Ich höre.", "Ich höre.") is None
     babble = np.concatenate([tone(0.6), silence(0.45), tone(0.2)])
-    assert clip_problem(babble, rate, "Ich höre.", "Ich höre.") == "Laut nach Pause"
-    assert clip_problem(clean, rate, "Ich höre.", "Ich höre. Espier") == "Wortlaut"
-    comma = np.concatenate([tone(0.4), silence(0.2), tone(0.4)])  # Kommapause bleibt erlaubt
+    assert clip_problem(babble, rate, "Ich höre.", "Ich höre.") == "sound after pause"
+    assert clip_problem(clean, rate, "Ich höre.", "Ich höre. Espier") == "wording"
+    comma = np.concatenate([tone(0.4), silence(0.2), tone(0.4)])  # a comma pause stays allowed
     assert clip_problem(comma, rate, "Okay, verstanden.", "Okay, verstanden.") is None
 
 
@@ -80,8 +80,8 @@ def test_words_close_accepts_known_confusions_only():
 
     assert words_close("Yeah.", "Ja.")
     assert words_close("Yeah, genau.", "Ja, genau.")
-    assert words_close("Again.", "Gern.")  # ein Wort ohne Zusammenhang: Parakeet rät
+    assert words_close("Again.", "Gern.")  # one word without context: Parakeet guesses
     assert words_close("Ich commit.", "Ich committe.")
-    assert not words_close("Ich höre alle.", "Ich höre.")  # angehängt
-    assert not words_close("Ich komme mit.", "Ich committe.")  # Wortzahl
+    assert not words_close("Ich höre alle.", "Ich höre.")  # appended
+    assert not words_close("Ich komme mit.", "Ich committe.")  # word count
     assert not words_close("Gun and Fa.", "Gern.")

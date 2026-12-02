@@ -1,17 +1,17 @@
-"""Tests für argus_voice.normalize_de: deutsche Zahlen, Daten, Einheiten und Abkürzungen, wie man sie vorliest."""
+"""Tests for argus_voice.normalize_de: German numbers, dates, units and abbreviations, the way they are read aloud."""
 import re
 import statistics
 import time
 
 import pytest
 
-from argus_voice.normalize_de import jahr, normalize_de, ordinal, zahl, ziffern
+from argus_voice.normalize_de import year, normalize_de, ordinal, cardinal, digits
 
 
-# ---------------------------------------------------------------- Zahlwörter
+# ---------------------------------------------------------------- Number words
 
 
-@pytest.mark.parametrize("n, erwartet", [
+@pytest.mark.parametrize("n, expected", [
     (0, "null"),
     (1, "eins"),
     (7, "sieben"),
@@ -28,7 +28,7 @@ from argus_voice.normalize_de import jahr, normalize_de, ordinal, zahl, ziffern
     (1001, "eintausendeins"),
     (1250, "eintausendzweihundertfünfzig"),
     (21000, "einundzwanzigtausend"),
-    (101000, "einhunderteintausend"),  # num2words schreibt hier „einhunderteinstausend“
+    (101000, "einhunderteintausend"),  # num2words writes "einhunderteinstausend" here
     (1_000_000, "eine Million"),
     (1_250_000, "eine Million zweihundertfünfzigtausend"),
     (2_500_000, "zwei Millionen fünfhunderttausend"),
@@ -37,18 +37,18 @@ from argus_voice.normalize_de import jahr, normalize_de, ordinal, zahl, ziffern
     (3_000_000_001, "drei Milliarden eins"),
     (-7, "minus sieben"),
 ])
-def test_zahl(n, erwartet):
-    assert zahl(n) == erwartet
+def test_cardinal(n, expected):
+    assert cardinal(n) == expected
 
 
-def test_zahl_stimmt_mit_num2words_ueberein():
-    """Gegenprobe bis 99 999, wo num2words richtig liegt (darüber verschluckt es Formen wie „einhunderteintausend“)."""
+def test_cardinal_agrees_with_num2words():
+    """Cross-check up to 99 999, where num2words is right (beyond that it garbles forms like "einhunderteintausend")."""
     num2words = pytest.importorskip("num2words").num2words
     for n in range(0, 100_000, 7):
-        assert zahl(n) == num2words(n, lang="de"), n
+        assert cardinal(n) == num2words(n, lang="de"), n
 
 
-@pytest.mark.parametrize("n, endung, erwartet", [
+@pytest.mark.parametrize("n, ending, expected", [
     (1, "e", "erste"),
     (3, "en", "dritten"),
     (7, "er", "siebter"),
@@ -60,11 +60,11 @@ def test_zahl_stimmt_mit_num2words_ueberein():
     (101, "er", "einhunderterster"),
     (1000, "e", "tausendste"),
 ])
-def test_ordinal(n, endung, erwartet):
-    assert ordinal(n, endung) == erwartet
+def test_ordinal(n, ending, expected):
+    assert ordinal(n, ending) == expected
 
 
-@pytest.mark.parametrize("n, erwartet", [
+@pytest.mark.parametrize("n, expected", [
     (1999, "neunzehnhundertneunundneunzig"),
     (1901, "neunzehnhunderteins"),
     (1100, "elfhundert"),
@@ -72,18 +72,18 @@ def test_ordinal(n, endung, erwartet):
     (2026, "zweitausendsechsundzwanzig"),
     (800, "achthundert"),
 ])
-def test_jahr(n, erwartet):
-    assert jahr(n) == erwartet
+def test_year(n, expected):
+    assert year(n) == expected
 
 
-def test_ziffern():
-    assert ziffern("0241") == "null zwei vier eins"
-    assert ziffern("(0) 7") == "null sieben"
+def test_digits():
+    assert digits("0241") == "null zwei vier eins"
+    assert digits("(0) 7") == "null sieben"
 
 
-# ---------------------------------------------------------------- Beispiele aus der Aufgabe, wörtlich
+# ---------------------------------------------------------------- Examples from the task, verbatim
 
-AUFGABE = [
+TASK_EXAMPLES = [
     ("3", "drei"),
     ("1250", "eintausendzweihundertfünfzig"),
     ("im Jahr 2026", "im Jahr zweitausendsechsundzwanzig"),
@@ -133,14 +133,14 @@ AUFGABE = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", AUFGABE)
-def test_beispiele_aus_der_aufgabe(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", TASK_EXAMPLES)
+def test_examples_from_the_task(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Zahlen, Tausender, Dezimalzahlen, Jahre
+# ---------------------------------------------------------------- Numbers, thousands, decimals, years
 
-ZAHLEN = [
+NUMBERS = [
     ("0", "null"),
     ("21", "einundzwanzig"),
     ("1.000.000", "eine Million"),
@@ -156,7 +156,7 @@ ZAHLEN = [
     ("seit 1871", "seit achtzehnhunderteinundsiebzig"),
     ("Ich wurde 1990 geboren.", "Ich wurde neunzehnhundertneunzig geboren."),
     ("zwischen 1914 und 1918", "zwischen neunzehnhundertvierzehn und neunzehnhundertachtzehn"),
-    ("1950 Dateien", "eintausendneunhundertfünfzig Dateien"),  # Menge vor einem Nomen, kein Jahr
+    ("1950 Dateien", "eintausendneunhundertfünfzig Dateien"),  # quantity before a noun, not a year
     ("Port 1984", "Port eintausendneunhundertvierundachtzig"),
     ("RTX 4090", "RTX viertausendneunzig"),
     ("Die 1990er waren wild.", "Die neunzehnhundertneunziger waren wild."),
@@ -167,14 +167,14 @@ ZAHLEN = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", ZAHLEN)
-def test_zahlen(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", NUMBERS)
+def test_numbers(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Geld
+# ---------------------------------------------------------------- Money
 
-GELD = [
+MONEY = [
     ("5 EUR", "fünf Euro"),
     ("€ 5", "fünf Euro"),
     ("1 €", "ein Euro"),
@@ -198,14 +198,14 @@ GELD = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", GELD)
-def test_geld(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", MONEY)
+def test_money(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Datum
+# ---------------------------------------------------------------- Dates
 
-DATUM = [
+DATES = [
     ("der 14.11.2026", "der vierzehnte November zweitausendsechsundzwanzig"),
     ("Heute ist der 14.11.2026!", "Heute ist der vierzehnte November zweitausendsechsundzwanzig!"),
     ("Zahlbar bis zum 14.11.2026.", "Zahlbar bis zum vierzehnten November zweitausendsechsundzwanzig."),
@@ -225,21 +225,21 @@ DATUM = [
     ("Am Samstag, 14.11.2026, um 9 Uhr.",
      "Am Samstag, dem vierzehnten November zweitausendsechsundzwanzig, um neun Uhr."),
     ("Mo., 16.11.2026", "Montag, sechzehnter November zweitausendsechsundzwanzig"),
-    # Keine Daten: Versionen und Gliederungen mit Punkten
+    # Not dates: versions and section numbers with dots
     ("Ich nutze Python 3.12.", "Ich nutze Python drei Punkt zwölf."),
     ("Python 3.10.12", "Python drei Punkt zehn Punkt zwölf"),
     ("Kapitel 1.2. Einleitung", "Kapitel eins Punkt zwei. Einleitung"),
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", DATUM)
-def test_datum(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", DATES)
+def test_dates(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Uhrzeit, Dauer, Verhältnis
+# ---------------------------------------------------------------- Time, duration, ratio
 
-UHRZEIT = [
+TIMES = [
     ("18:57 Uhr", "achtzehn Uhr siebenundfünfzig"),
     ("9:00 Uhr", "neun Uhr"),
     ("07:05", "sieben Uhr fünf"),
@@ -258,18 +258,18 @@ UHRZEIT = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", UHRZEIT)
-def test_uhrzeit(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", TIMES)
+def test_times(text, expected):
+    assert normalize_de(text) == expected
 
 
-def test_kein_doppeltes_uhr():
+def test_no_double_uhr():
     assert "Uhr Uhr" not in normalize_de("Wir sehen uns um 18:57 Uhr oder um 8 Uhr.")
 
 
-# ---------------------------------------------------------------- Ordnungszahlen
+# ---------------------------------------------------------------- Ordinals
 
-ORDNUNGSZAHLEN = [
+ORDINALS = [
     ("am 2. Tag", "am zweiten Tag"),
     ("im 21. Jahrhundert", "im einundzwanzigsten Jahrhundert"),
     ("zum 1. Mal", "zum ersten Mal"),
@@ -281,20 +281,20 @@ ORDNUNGSZAHLEN = [
     ("die 3.–5. Klasse", "die dritte bis fünfte Klasse"),
     ("Er wurde 3. Sieger.", "Er wurde dritter Sieger."),
     ("Raum B12, 3. OG", "Raum B zwölf, drittes OG"),
-    ("Ich habe 3. Dann ging ich.", "Ich habe drei. Dann ging ich."),  # Punkt war Satzende
-    ("1. Installiere numpy", "eins. Installiere numpy"),  # Listenpunkt, keine Ordnungszahl
+    ("Ich habe 3. Dann ging ich.", "Ich habe drei. Dann ging ich."),  # the dot ended the sentence
+    ("1. Installiere numpy", "eins. Installiere numpy"),  # list item, not an ordinal
     ("am 3ten Mai", "am dritten Mai"),
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", ORDNUNGSZAHLEN)
-def test_ordnungszahlen(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", ORDINALS)
+def test_ordinals(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Bereiche
+# ---------------------------------------------------------------- Ranges
 
-BEREICHE = [
+RANGES = [
     ("10–12 Uhr", "zehn bis zwölf Uhr"),
     ("10-12 Uhr", "zehn bis zwölf Uhr"),
     ("5–10 Minuten", "fünf bis zehn Minuten"),
@@ -303,22 +303,22 @@ BEREICHE = [
     ("1618–1648", "sechzehnhundertachtzehn bis sechzehnhundertachtundvierzig"),
     ("20 °C – 25 °C", "zwanzig Grad Celsius bis fünfundzwanzig Grad Celsius"),
     ("Bitte 5–10 Min. warten.", "Bitte fünf bis zehn Minuten warten."),
-    ("10 - 3 = 7", "zehn minus drei gleich sieben"),  # Rechnung, kein Bereich
-    ("Artikel 4711-0815", "Artikel viertausendsiebenhundertelf, null acht eins fünf"),  # Nummer, kein Bereich
+    ("10 - 3 = 7", "zehn minus drei gleich sieben"),  # calculation, not a range
+    ("Artikel 4711-0815", "Artikel viertausendsiebenhundertelf, null acht eins fünf"),  # reference number, not a range
     ("Bestellnummer 4711-0815", "Bestellnummer vier sieben eins eins, null acht eins fünf"),
     ("COVID-19", "COVID-neunzehn"),
     ("Mo.–Fr. 9–17 Uhr", "Montag bis Freitag neun bis siebzehn Uhr"),
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", BEREICHE)
-def test_bereiche(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", RANGES)
+def test_ranges(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Versionen
+# ---------------------------------------------------------------- Versions
 
-VERSIONEN = [
+VERSIONS = [
     ("v2", "Version zwei"),
     ("v1.0", "Version eins Punkt null"),
     ("Version v2.1", "Version zwei Punkt eins"),
@@ -330,14 +330,14 @@ VERSIONEN = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", VERSIONEN)
-def test_versionen(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", VERSIONS)
+def test_versions(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Telefonnummern und Ziffernfolgen
+# ---------------------------------------------------------------- Phone numbers and digit sequences
 
-TELEFON = [
+PHONE_NUMBERS = [
     ("0241/123456", "null zwei vier eins, eins zwei drei vier fünf sechs"),
     ("+49 241 123456", "plus vier neun, zwei vier eins, eins zwei drei vier fünf sechs"),
     ("(0241) 12 34 56", "null zwei vier eins, eins zwei, drei vier, fünf sechs"),
@@ -351,14 +351,14 @@ TELEFON = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", TELEFON)
-def test_telefon(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", PHONE_NUMBERS)
+def test_phone_numbers(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Einheiten, Einzahl und Mehrzahl
+# ---------------------------------------------------------------- Units, singular and plural
 
-EINHEITEN = [
+UNITS = [
     ("5 km", "fünf Kilometer"),
     ("3 m", "drei Meter"),
     ("20 cm", "zwanzig Zentimeter"),
@@ -403,14 +403,14 @@ EINHEITEN = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", EINHEITEN)
-def test_einheiten(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", UNITS)
+def test_units(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- „1“: eins oder Artikel
+# ---------------------------------------------------------------- "1": eins or article
 
-EINS = [
+ONE = [
     ("1 Million Einwohner", "eine Million Einwohner"),
     ("Das dauert 1 Stunde.", "Das dauert eine Stunde."),
     ("Ich habe 1 Fehler gefunden.", "Ich habe einen Fehler gefunden."),
@@ -422,7 +422,7 @@ EINS = [
     ("1 neue Datei", "eine neue Datei"),
     ("Nur 1 Fehler.", "Nur ein Fehler."),
     ("1–2 Tage", "ein bis zwei Tage"),
-    ("Zeile 1 Spalte 2", "Zeile eins Spalte zwei"),  # Nummer, kein Artikel
+    ("Zeile 1 Spalte 2", "Zeile eins Spalte zwei"),  # reference number, not an article
     ("Seite 1 von 3", "Seite eins von drei"),
     ("Das ist 1 von 3.", "Das ist eins von drei."),
     ("M1 Pro", "M eins Pro"),
@@ -431,14 +431,14 @@ EINS = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", EINS)
-def test_eins(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", ONE)
+def test_one(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Abkürzungen
+# ---------------------------------------------------------------- Abbreviations
 
-ABKUERZUNGEN = [
+ABBREVIATIONS = [
     ("Obst, z. B. Äpfel", "Obst, zum Beispiel Äpfel"),
     ("Obst, z.B. Äpfel", "Obst, zum Beispiel Äpfel"),
     ("Z. B. so.", "Zum Beispiel so."),
@@ -460,7 +460,7 @@ ABKUERZUNGEN = [
     ("vgl. Kapitel 3", "vergleiche Kapitel drei"),
     ("max. 3 Personen, mind. 2", "maximal drei Personen, mindestens zwei"),
     ("min. 5 Personen", "mindestens fünf Personen"),
-    ("Das dauert 5 min.", "Das dauert fünf Minuten."),  # nach einer Zahl ist „min.“ die Einheit
+    ("Das dauert 5 min.", "Das dauert fünf Minuten."),  # after a number "min." is the unit
     ("Das ist Max.", "Das ist Max."),
     ("3 Mio. Nutzer", "drei Millionen Nutzer"),
     ("1 Mio. Nutzer", "eine Million Nutzer"),
@@ -477,14 +477,14 @@ ABKUERZUNGEN = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", ABKUERZUNGEN)
-def test_abkuerzungen(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", ABBREVIATIONS)
+def test_abbreviations(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Vorzeichen, Rechenzeichen, Brüche
+# ---------------------------------------------------------------- Signs, operators, fractions
 
-RECHNEN = [
+ARITHMETIC = [
     ("-5", "minus fünf"),
     ("Temperatur: -5 bis +3 °C", "Temperatur: minus fünf bis plus drei Grad Celsius"),
     ("± 0,5", "plus minus null Komma fünf"),
@@ -505,27 +505,27 @@ RECHNEN = [
     ("Müller & Söhne", "Müller und Söhne"),
     ("3/4 Liter", "drei Viertel Liter"),
     ("1½ Stunden", "eineinhalb Stunden"),
-    ("½ Stunde", "eine halbe Stunde"),  # vor einem Nomen ist „halb“ ein Adjektiv („ein halb Stunde“ sagt niemand)
+    ("½ Stunde", "eine halbe Stunde"),  # before a noun "halb" is an adjective (nobody says "ein halb Stunde")
     ("Die Quote liegt bei 1/3.", "Die Quote liegt bei einem Drittel."),
     ("Schritt 3/5", "Schritt drei von fünf"),
     ("24/7", "vierundzwanzig sieben"),
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", RECHNEN)
-def test_rechnen(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", ARITHMETIC)
+def test_arithmetic(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Römische Zahlen, Buchstaben, Akronyme
+# ---------------------------------------------------------------- Roman numerals, letters, acronyms
 
-BUCHSTABEN = [
+LETTERS = [
     ("Teil II", "Teil zwei"),
     ("Typ IV", "Typ vier"),
     ("Heinrich V. war König.", "Heinrich der Fünfte war König."),
     ("unter Ludwig XIV. blühte Frankreich", "unter Ludwig dem Vierzehnten blühte Frankreich"),
     ("Elisabeth II. starb 2022.", "Elisabeth die Zweite starb zweitausendzweiundzwanzig."),
-    ("Teil X von Y", "Teil X von Y"),  # Platzhalter, keine Zahl
+    ("Teil X von Y", "Teil X von Y"),  # placeholder, not a number
     ("Vitamin C und Plan B", "Vitamin C und Plan B"),
     ("Für jeden Knoten v in V gilt das.", "Für jeden Knoten v in V gilt das."),
     ("A4", "A vier"),
@@ -537,14 +537,14 @@ BUCHSTABEN = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", BUCHSTABEN)
-def test_buchstaben_und_roemische_zahlen(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", LETTERS)
+def test_letters_and_roman_numerals(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Ganze Sätze mit mehreren Zahlen
+# ---------------------------------------------------------------- Whole sentences with several numbers
 
-SAETZE = [
+SENTENCES = [
     ("Der Zug fährt am 14.11.2026 um 18:57 Uhr ab und kostet 1.250,50 €.",
      "Der Zug fährt am vierzehnten November zweitausendsechsundzwanzig um achtzehn Uhr siebenundfünfzig ab und "
      "kostet eintausendzweihundertfünfzig Euro fünfzig."),
@@ -574,14 +574,14 @@ SAETZE = [
 ]
 
 
-@pytest.mark.parametrize("text, erwartet", SAETZE)
-def test_saetze(text, erwartet):
-    assert normalize_de(text) == erwartet
+@pytest.mark.parametrize("text, expected", SENTENCES)
+def test_sentences(text, expected):
+    assert normalize_de(text) == expected
 
 
-# ---------------------------------------------------------------- Eigenschaften
+# ---------------------------------------------------------------- Properties
 
-UNVERAENDERT = [
+UNCHANGED = [
     "Hallo, wie geht es dir?",
     "Das ist ein ganz normaler Satz ohne Besonderheiten.",
     "Guten Morgen! Ich bin Argus; was kann ich tun?",
@@ -593,13 +593,13 @@ UNVERAENDERT = [
 ]
 
 
-@pytest.mark.parametrize("text", UNVERAENDERT)
-def test_text_ohne_zahlen_bleibt_gleich(text):
+@pytest.mark.parametrize("text", UNCHANGED)
+def test_text_without_numbers_stays_the_same(text):
     assert normalize_de(text) == text
 
 
-VIELFALT = [t for t, _ in AUFGABE + ZAHLEN + GELD + DATUM + UHRZEIT + ORDNUNGSZAHLEN + BEREICHE + VERSIONEN + TELEFON
-            + EINHEITEN + EINS + ABKUERZUNGEN + RECHNEN + BUCHSTABEN + SAETZE] + [
+VARIETY = [t for t, _ in TASK_EXAMPLES + NUMBERS + MONEY + DATES + TIMES + ORDINALS + RANGES + VERSIONS + PHONE_NUMBERS
+           + UNITS + ONE + ABBREVIATIONS + ARITHMETIC + LETTERS + SENTENCES] + [
     "Raum B12, 3. OG, Tel.: +49 (0) 241 12345-0",
     "IBAN DE89 3704 0044 0532 0130 00",
     "Bestellnummer 4711-0815 vom 01.02.2003 über 99,90 EUR",
@@ -614,37 +614,37 @@ VIELFALT = [t for t, _ in AUFGABE + ZAHLEN + GELD + DATUM + UHRZEIT + ORDNUNGSZA
 ]
 
 
-def test_keine_ziffer_bleibt_uebrig():
-    for text in VIELFALT:
-        aus = normalize_de(text)
-        assert re.search(r"[0-9]", aus) is None, f"{text!r} -> {aus!r}"
+def test_no_digit_left_over():
+    for text in VARIETY:
+        out = normalize_de(text)
+        assert re.search(r"[0-9]", out) is None, f"{text!r} -> {out!r}"
 
 
-def test_zweimal_angewandt_aendert_nichts():
-    for text in VIELFALT:
-        einmal = normalize_de(text)
-        assert normalize_de(einmal) == einmal, f"{text!r} -> {einmal!r} -> {normalize_de(einmal)!r}"
+def test_applying_twice_changes_nothing():
+    for text in VARIETY:
+        once = normalize_de(text)
+        assert normalize_de(once) == once, f"{text!r} -> {once!r} -> {normalize_de(once)!r}"
 
 
 @pytest.mark.parametrize("text", [
     "", "...", "12.", "€", "1.2.3.4", "::", "🙂", " ", "\n\n", "%", "-", "+49", "1.", "§", "**", "0", "(", "3/0",
     "0/0", "99.99.9999", "32.13.2026", "25:61", "1" * 40, "٣ Äpfel", "1,", ",5", "1-", "-1-", "x^", "^2", "½½",
 ])
-def test_wirft_nie(text):
-    aus = normalize_de(text)
-    assert isinstance(aus, str)
-    assert re.search(r"[0-9]", aus) is None, f"{text!r} -> {aus!r}"
+def test_never_raises(text):
+    out = normalize_de(text)
+    assert isinstance(out, str)
+    assert re.search(r"[0-9]", out) is None, f"{text!r} -> {out!r}"
 
 
-def test_schnell_genug_fuer_jeden_satz():
-    """Läuft für jeden gestreamten Satz: im Median weit unter einer Millisekunde (gemessen: etwa 0,1 ms)."""
-    saetze = [t for t, _ in SAETZE] + UNVERAENDERT
-    for satz in saetze:  # aufwärmen
-        normalize_de(satz)
-    zeiten = []
+def test_fast_enough_for_every_sentence():
+    """Runs for every streamed sentence: median well below one millisecond (measured: about 0.1 ms)."""
+    sentences = [t for t, _ in SENTENCES] + UNCHANGED
+    for sentence in sentences:  # warm up
+        normalize_de(sentence)
+    timings = []
     for _ in range(20):
-        for satz in saetze:
+        for sentence in sentences:
             start = time.perf_counter()
-            normalize_de(satz)
-            zeiten.append(time.perf_counter() - start)
-    assert statistics.median(zeiten) < 0.001
+            normalize_de(sentence)
+            timings.append(time.perf_counter() - start)
+    assert statistics.median(timings) < 0.001

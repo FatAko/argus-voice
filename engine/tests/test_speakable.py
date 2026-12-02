@@ -1,4 +1,4 @@
-"""Sprechbar machen: Codeblöcke im Strom (auch zerstückelt), Markdown, Adressen, Pfade, Bezeichner, Symbole."""
+"""Making text speakable: code blocks in the stream (also cut up), Markdown, addresses, paths, identifiers, symbols."""
 import time
 
 import pytest
@@ -7,11 +7,11 @@ from argus_voice.speakable import CodeFenceFilter, speakable
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# speakable(): Deutsch
+# speakable(): German
 # ---------------------------------------------------------------------------------------------------------------
 
 DE = [
-    # Hervorhebung, Überschriften, Zitate, Listen
+    # Emphasis, headings, quotes, lists
     ("**Wichtig:** das geht.", "Wichtig: das geht."),
     ("Das ist _kursiv_ und *betont* und __fett__.", "Das ist kursiv und betont und fett."),
     ("~~alt~~ neu", "alt neu"),
@@ -25,17 +25,17 @@ DE = [
     ("**Fazit**\nAlles gut.", "Fazit. Alles gut."),
     ("- [ ] offen\n- [x] erledigt", "offen. erledigt"),
     ("→ Fertig", "Fertig"),
-    # Ordnungszahlen und Daten sind keine Listen
+    # Ordinals and dates are not lists
     ("14. November ist der Termin.", "14. November ist der Termin."),
     ("Er wurde 3. Sieger, dann 2. Platz.", "Er wurde 3. Sieger, dann 2. Platz."),
-    # Zahlen, Einheiten, Abkürzungen bleiben unangetastet
+    # Numbers, units, abbreviations stay untouched
     ("Normaler Satz mit 3,5 % und 14:00 Uhr.", "Normaler Satz mit 3,5 % und 14:00 Uhr."),
     ("Version 2.1.325 läuft, Python 3.12 auch.", "Version 2.1.325 läuft, Python 3.12 auch."),
     ("z. B. und d.h. bleiben, u.a. auch z.H. Herrn X.", "z. B. und d.h. bleiben, u.a. auch z.H. Herrn X."),
     ("Die Kosten liegen bei 1.000 € (ca. 5 %).", "Die Kosten liegen bei 1.000 € (ca. 5 %)."),
     ("I/O, TCP/IP, und/oder, km/h und 24/7 bleiben.", "I/O, TCP/IP, und/oder, km/h und 24/7 bleiben."),
     ("Ein Open-Source-Projekt mit E-Mail.", "Ein Open-Source-Projekt mit E-Mail."),
-    # Links und Adressen
+    # Links and addresses
     ("Siehe [die Doku](https://x.de/a) dazu.", "Siehe die Doku dazu."),
     ("Siehe [Quelle][1] dazu.", "Siehe Quelle dazu."),
     ("![Logo](logo.png) Text", "Text"),
@@ -45,7 +45,7 @@ DE = [
     ("Läuft auf http://localhost:8080/api jetzt.", "Läuft auf localhost Port 8080 jetzt."),
     ("Wiki: https://de.wikipedia.org/wiki/Foo_(Bar) ok", "Wiki: de Punkt wikipedia Punkt org ok"),
     ("Schreib an max.mustermann@firma.de bitte.", "Schreib an max Punkt mustermann at firma Punkt de bitte."),
-    # Inline-Code: Pfade, Dateien, Bezeichner, Schalter
+    # Inline code: paths, files, identifiers, flags
     ("Ich habe `src/server.ts` geändert.", "Ich habe server Punkt ts geändert."),
     ("Ich habe `README.md` aktualisiert.", "Ich habe README aktualisiert."),
     ("Die `package.json` ist ok.", "Die package Punkt json ist ok."),
@@ -59,7 +59,7 @@ DE = [
     ("Läuft `docker ps` gut? 👍", "Läuft docker ps gut?"),
     ("`/agent-voice` startet es.", "agent voice startet es."),
     ("Siehe C:\\Users\\fatih\\app.py dazu.", "Siehe app Punkt py dazu."),
-    # Pfade und Dateien im Fließtext
+    # Paths and files in prose
     ("Siehe engine/agent_voice/tts.py Zeile 3.", "Siehe tts Punkt py Zeile 3."),
     ("Siehe ./scripts/run.sh dazu.", "Siehe run Punkt sh dazu."),
     ("Die Datei package.json ist ok.", "Die Datei package Punkt json ist ok."),
@@ -68,13 +68,13 @@ DE = [
     ("Ruf console.log() auf, dann error.log lesen.", "Ruf console log auf, dann error Punkt log lesen."),
     ("snake_case im Text", "snake case im Text"),
     ("__init__ ist da", "init ist da"),
-    # Regieanweisungen
+    # Stage directions
     ("[seufzt] Na gut. (lacht) Okay.", "Na gut. Okay."),
     ("(kurze Pause) Weiter geht's.", "Weiter geht's."),
     ("*räuspert sich* Also.", "Also."),
     ("Text mit (siehe unten) Klammer.", "Text mit (siehe unten) Klammer."),
     ("(Pause bis 14 Uhr) bleibt.", "(Pause bis 14 Uhr) bleibt."),
-    # Symbole
+    # Symbols
     ("Ergebnis → grün ✓", "Ergebnis zu grün"),
     ("A -> B => C", "A zu B zu C"),
     ("Äpfel & Birnen", "Äpfel und Birnen"),
@@ -84,7 +84,7 @@ DE = [
     ("Warte… gleich.", "Warte... gleich."),
     ("Das ist gut – oder?", "Das ist gut, oder?"),
     ("PR #42 ist gemergt, C# und C++ auch.", "PR Nummer 42 ist gemergt, C Sharp und C plus plus auch."),
-    # HTML, Emojis, Rest
+    # HTML, emojis, the rest
     ("<details>Mehr</details>", "Mehr"),
     ("Hallo<br>Welt &amp; Co&nbsp;hier", "Hallo Welt und Co hier"),
     ("<!-- versteckt --> Sichtbar", "Sichtbar"),
@@ -101,7 +101,7 @@ def test_speakable_de(raw, expected):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# speakable(): Englisch
+# speakable(): English
 # ---------------------------------------------------------------------------------------------------------------
 
 EN = [
@@ -155,7 +155,7 @@ def test_language_dependent_words(raw, de, en):
 def test_language_codes_with_region_and_fallback():
     assert speakable("`app.py`", "en-US") == "app dot py"
     assert speakable("`app.py`", "de-DE") == "app Punkt py"
-    assert speakable("`app.py`", "") == "app Punkt py"  # unbekannt: Sprache des Gesprächs ist Deutsch
+    assert speakable("`app.py`", "") == "app Punkt py"  # unknown: the language of the conversation is German
 
 
 @pytest.mark.parametrize("raw", [
@@ -168,7 +168,7 @@ def test_nothing_speakable_left(raw):
 
 
 def test_bare_number_is_an_answer_not_an_empty_list_item():
-    # „Wie viel ist 8 plus 9?“ – „17.“: würde das als leerer Listenpunkt verworfen, bliebe die Antwort stumm.
+    # "Wie viel ist 8 plus 9?" – "17.": if that were dropped as an empty list item, the answer would stay silent.
     assert speakable("17.", "de") == "17."
     assert speakable("1.", "en") == "1."
 
@@ -189,11 +189,11 @@ def test_fast_enough_for_every_sentence():
     t = time.perf_counter()
     for _ in range(1000):
         speakable(s, "de")
-    assert time.perf_counter() - t < 1.0  # gemessen rund 0,05 s; großzügig, weil die Maschine geteilt ist
+    assert time.perf_counter() - t < 1.0  # measured at about 0.05 s; generous because the machine is shared
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# CodeFenceFilter: Codeblöcke im Strom
+# CodeFenceFilter: code blocks in the stream
 # ---------------------------------------------------------------------------------------------------------------
 
 def run(pieces):
@@ -244,11 +244,11 @@ def test_longer_fence_needs_longer_close():
 
 def test_minimal_delay():
     f = CodeFenceFilter()
-    assert f.feed("Hallo Welt, ") == "Hallo Welt, "      # ohne Backticks sofort durch
-    assert f.feed("nimm `") == "nimm "                   # nur der Backtick wartet
+    assert f.feed("Hallo Welt, ") == "Hallo Welt, "      # no backticks: passes straight through
+    assert f.feed("nimm `") == "nimm "                   # only the backtick waits
     assert f.feed("ls` jetzt") == "`ls` jetzt"
     assert f.feed(" und ``") == " und "
-    assert f.feed("`bash\nrm -rf x\n``") == ""          # Block offen, nichts kommt heraus
+    assert f.feed("`bash\nrm -rf x\n``") == ""          # block open, nothing comes out
     assert f.in_block
     assert f.feed("`\nWeiter.") == "\nWeiter."
     assert not f.in_block
@@ -290,7 +290,7 @@ def test_split_at_every_position_gives_same_result(text):
         out, f = run([text[:i], text[i:]])
         assert out == whole, i
         assert f.removed_blocks == fw.removed_blocks
-    assert run(list(text))[0] == whole  # Zeichen für Zeichen
+    assert run(list(text))[0] == whole  # character by character
 
 
 def test_split_into_three_pieces_everywhere():

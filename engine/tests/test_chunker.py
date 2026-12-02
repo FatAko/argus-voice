@@ -1,4 +1,4 @@
-"""Satzgrenzen im Strom: Claudes Antwort wird satzweise gesprochen, egal wie zerstückelt der Text ankommt."""
+"""Sentence boundaries in the stream: Claude's reply is spoken sentence by sentence, however cut up the text arrives."""
 import random
 import re
 
@@ -8,13 +8,13 @@ from argus_voice.chunker import SentenceChunker, count_words
 
 
 def feed_all(text, **kw):
-    """Alles auf einmal füttern, dann ``flush``."""
+    """Feed everything at once, then ``flush``."""
     c = SentenceChunker(**kw)
     return c.feed(text) + c.flush()
 
 
 def feed_steps(text, step, **kw):
-    """In Stücken fester Länge füttern (``step=1``: Zeichen für Zeichen)."""
+    """Feed in pieces of fixed length (``step=1``: character by character)."""
     c = SentenceChunker(**kw)
     out = []
     for i in range(0, len(text), step):
@@ -23,19 +23,19 @@ def feed_steps(text, step, **kw):
 
 
 def chunks(text, **kw):
-    """Ergebnis beim Füttern auf einmal; prüft nebenbei, dass Zeichen für Zeichen dasselbe herauskommt."""
+    """Result of feeding everything at once; also checks that feeding character by character gives the same."""
     whole = feed_all(text, **kw)
     for step in (1, 2, 3, 7):
-        assert feed_steps(text, step, **kw) == whole, f"Stückgröße {step} weicht ab"
+        assert feed_steps(text, step, **kw) == whole, f"piece size {step} differs"
     return whole
 
 
 def speakable(text):
-    """Alle Buchstaben und Ziffern eines Textes in Reihenfolge (um zu prüfen, dass nichts verloren geht)."""
+    """All letters and digits of a text in order (to check that nothing gets lost)."""
     return [ch for ch in text if ch.isalnum()]
 
 
-# --- einfache Sätze ---------------------------------------------------------------------------------------------------
+# --- Simple sentences -------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text, expected", [
     ("Das ist gut. Und das auch! Wirklich?", ["Das ist gut.", "Und das auch!", "Wirklich?"]),
@@ -52,7 +52,7 @@ def test_splits_sentences(text, expected):
 
 
 @pytest.mark.parametrize("text", [
-    "Das war… na ja, eher mittel.",  # Kleinbuchstabe nach dem Satzzeichen: Fortsetzung
+    "Das war… na ja, eher mittel.",  # lower-case letter after the punctuation mark: continuation
     "„Kommst du?“, fragte sie leise.",
     "\"Is it done?\" she asked quietly.",
     "Das ist so (wirklich!) gut gelaufen.",
@@ -68,7 +68,7 @@ def test_old_regression_text():
                             "Am einfachsten rechnest du über das Gegenereignis."]
 
 
-# --- Zahlen, Daten, Ordnungszahlen ------------------------------------------------------------------------------------
+# --- Numbers, dates, ordinals -----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("first", [
     "Das sind 1.5 Liter.",
@@ -123,7 +123,7 @@ def test_date_with_spaces_is_no_boundary():
     assert chunks("Das war am 14. 11. 2026 in Berlin.") == ["Das war am 14. 11. 2026 in Berlin."]
 
 
-# --- Abkürzungen und Initialen ----------------------------------------------------------------------------------------
+# --- Abbreviations and initials ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("sentence", [
     "Nimm z. B. Python dafür.",
@@ -164,7 +164,7 @@ def test_abbreviations_and_initials_are_no_boundary(sentence):
 
 
 @pytest.mark.parametrize("text, expected", [
-    # „No.“ ist nur vor einer Ziffer eine Abkürzung, „ms“ (Millisekunden) nie: Groß- und Kleinschreibung zählt.
+    # "No." is an abbreviation only before a digit, "ms" (milliseconds) never: upper and lower case matter.
     ("No. That is wrong.", ["No.", "That is wrong."]),
     ("The answer is no. We stop here.", ["The answer is no.", "We stop here."]),
     ("Das dauert 5 ms. Danach geht es weiter.", ["Das dauert 5 ms.", "Danach geht es weiter."]),
@@ -179,7 +179,7 @@ def test_abbreviation_inside_brackets_before_sentence_end():
         "Das kostet 5 € (inkl. MwSt.).", "Danach kommt mehr."]
 
 
-# --- Adressen, Dateinamen, Anführungszeichen, Klammern ----------------------------------------------------------------
+# --- Addresses, file names, quotation marks, brackets -----------------------------------------------------------------
 
 def test_urls_and_file_names():
     assert chunks("Öffne app.py und www.example.com im Browser. Dann siehst du es.") == [
@@ -201,7 +201,7 @@ def test_closing_marks_stay_with_the_sentence(text, expected):
     assert chunks(text) == expected
 
 
-# --- Zeilen -----------------------------------------------------------------------------------------------------------
+# --- Lines ------------------------------------------------------------------------------------------------------------
 
 def test_newlines_end_lines_paragraphs_and_list_items():
     text = "## Ergebnis\nAlles läuft\n\n- Punkt eins\n- Punkt zwei\n\nDas war es. Gut so"
@@ -217,7 +217,7 @@ def test_abbreviation_at_line_end_still_ends_the_line():
     assert chunks("Das gilt z. B.\nNeue Zeile.") == ["Das gilt z. B.", "Neue Zeile."]
 
 
-# --- Strom: Ergebnis unabhängig von den Stücken -----------------------------------------------------------------------
+# --- Stream: result independent of the pieces -------------------------------------------------------------------------
 
 MIXED = (
     "Klar, das mache ich. Ich habe die Datei app.py geprüft, und sie sieht gut aus. Der Termin ist am 14. November "
@@ -270,7 +270,7 @@ def test_random_deltas_with_all_options_give_the_same_sentences():
             out += c.feed(text[i:i + n])
             i += n
         assert out + c.flush() == whole, (text, kw)
-        assert speakable("".join(whole)) == speakable(text), "es darf nichts Sprechbares verloren gehen"
+        assert speakable("".join(whole)) == speakable(text), "nothing speakable may get lost"
         for s in whole:
             assert s == s.strip() and any(ch.isalnum() for ch in s), s
 
@@ -278,7 +278,7 @@ def test_random_deltas_with_all_options_give_the_same_sentences():
 def test_sentence_is_emitted_as_soon_as_the_next_one_starts():
     c = SentenceChunker()
     assert c.feed("Das ist gu") == []
-    assert c.feed("t.") == []  # Zahl, Abkürzung oder Satzende? Noch offen.
+    assert c.feed("t.") == []  # number, abbreviation or sentence end? Still open.
     assert c.feed(" ") == []
     assert c.feed("U") == ["Das ist gut."]
     assert c.feed("nd weiter") == []
@@ -294,11 +294,11 @@ def test_number_split_across_deltas():
 
 def test_ordinal_waits_for_the_whole_next_word():
     c = SentenceChunker()
-    assert c.feed("Es war am 3. Nov") == []  # „Nov“ könnte „November“ werden, oder „Novum“
+    assert c.feed("Es war am 3. Nov") == []  # "Nov" could become "November", or "Novum"
     assert c.feed("ember. Gut") == ["Es war am 3. November."]
 
 
-# --- flush und reset --------------------------------------------------------------------------------------------------
+# --- flush and reset --------------------------------------------------------------------------------------------------
 
 def test_flush_returns_rest_and_empties_the_buffer():
     c = SentenceChunker()
@@ -330,14 +330,14 @@ def test_reset_forgets_everything():
     assert c.flush() == ["Neuer Anfang hier."]
 
 
-# --- erster Halbsatz (first_clause_words) -----------------------------------------------------------------------------
+# --- First clause (first_clause_words) --------------------------------------------------------------------------------
 
 def test_first_clause_is_emitted_early():
     c = SentenceChunker(first_clause_words=3)
-    assert c.feed("Ich habe die Datei geprüft,") == []  # Komma in einer Zahl? Erst der Leerraum entscheidet.
+    assert c.feed("Ich habe die Datei geprüft,") == []  # comma in a number? Only the whitespace decides.
     assert c.feed(" und") == ["Ich habe die Datei geprüft,"]
     assert c.feed(" sie sieht gut aus. Danach, ganz klar, testen wir.") == ["und sie sieht gut aus."]
-    assert c.flush() == ["Danach, ganz klar, testen wir."]  # nur der erste Satz wird früh geteilt
+    assert c.flush() == ["Danach, ganz klar, testen wir."]  # only the first sentence is split early
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -351,7 +351,7 @@ def test_first_clause_at_colon_semicolon_dash_comma(text, expected):
 
 
 def test_first_clause_needs_enough_words():
-    # „Ja,“ ist zu kurz; der Halbsatz bis zum nächsten Komma reicht.
+    # "Ja," is too short; the clause up to the next comma is enough.
     assert chunks("Ja, das ist richtig, aber ich prüfe noch, ob alles passt.", first_clause_words=4) == [
         "Ja, das ist richtig,", "aber ich prüfe noch, ob alles passt."]
     assert chunks("Ja, gut.", first_clause_words=4) == ["Ja, gut."]
@@ -367,13 +367,13 @@ def test_first_clause_only_once_until_reset():
     c = SentenceChunker(first_clause_words=1)
     assert c.feed("Klar, das geht. Und, ja, das auch. ") == ["Klar,", "das geht."]
     assert c.flush() == ["Und, ja, das auch."]
-    assert c.feed("Neue Antwort, gleiche Instanz. ") == []  # flush ist kein reset
+    assert c.feed("Neue Antwort, gleiche Instanz. ") == []  # flush is not a reset
     assert c.flush() == ["Neue Antwort, gleiche Instanz."]
     c.reset()
     assert c.feed("Nach dem Reset, wieder früh. ") == ["Nach dem Reset,"]
 
 
-# --- kurze Sätze zurückhalten (min_words) -----------------------------------------------------------------------------
+# --- Holding back short sentences (min_words) -------------------------------------------------------------------------
 
 def test_short_sentence_is_prepended_to_the_next():
     assert chunks("Okay. Ich prüfe das jetzt.", min_words=2) == ["Okay. Ich prüfe das jetzt."]
@@ -398,7 +398,7 @@ def test_count_words():
     assert count_words("1. Datei öffnen") == 3
 
 
-# --- zu lange Sätze (max_chars) ---------------------------------------------------------------------------------------
+# --- Sentences that are too long (max_chars) --------------------------------------------------------------------------
 
 LONG_DE = ("Wir haben heute sehr viele Dinge erledigt, die Datei wurde angepasst, die Tests laufen wieder durch und "
            "die Dokumentation ist jetzt auch aktuell, aber es fehlt noch der letzte Schritt mit dem Deployment.")
@@ -415,13 +415,13 @@ def test_long_sentences_are_split_under_max_chars(text, limit):
 
 
 def test_long_sentence_split_points():
-    # Jeweils die letzte Fuge, die unter der Grenze bleibt: hier zweimal ein Komma.
+    # Each time the last split point that stays under the limit: here a comma both times.
     assert chunks(LONG_DE, max_chars=80) == [
         "Wir haben heute sehr viele Dinge erledigt, die Datei wurde angepasst,",
         "die Tests laufen wieder durch und die Dokumentation ist jetzt auch aktuell,",
         "aber es fehlt noch der letzte Schritt mit dem Deployment.",
     ]
-    # Liegt das nächste Komma hinter der Grenze, wird vor der Konjunktion geteilt.
+    # If the next comma lies beyond the limit, the split is before the conjunction.
     assert chunks("Die Tests laufen wieder durch und die Dokumentation ist jetzt auf dem neuesten Stand, "
                   "aber es fehlt noch etwas.", max_chars=60) == [
         "Die Tests laufen wieder durch",
@@ -451,7 +451,7 @@ def test_max_chars_must_be_sensible():
         SentenceChunker(max_chars=5)
 
 
-# --- Laufzeit ---------------------------------------------------------------------------------------------------------
+# --- Run time ---------------------------------------------------------------------------------------------------------
 
 def test_char_by_char_feeding_is_fast():
     import time
@@ -464,5 +464,5 @@ def test_char_by_char_feeding_is_fast():
     out += c.flush()
     elapsed = time.perf_counter() - t0
     assert len(out) > 100
-    assert elapsed < 0.5, f"{elapsed * 1000:.0f} ms für {len(text)} Zeichen"
+    assert elapsed < 0.5, f"{elapsed * 1000:.0f} ms for {len(text)} characters"
     assert not any(re.fullmatch(r"\W*", s) for s in out)

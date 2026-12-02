@@ -1,23 +1,23 @@
-/** Was die Statuszeile über dem Prompt zeigt. */
+/** What the status line above the prompt shows. */
 export type VoiceStatus = 'off' | 'setup' | 'loading' | 'idle' | 'listening' | 'thinking' | 'speaking' | 'muted' | 'error'
 
 export type VoiceView = {
   status: VoiceStatus
-  /** live mitgeschriebene Teil-Abschrift, solange der Nutzer spricht */
+  /** partial transcript, written live while the user speaks */
   heard: string
-  /** zuletzt erkannte Äußerung */
+  /** the last recognized utterance */
   last: string
-  /** Sprache der letzten Äußerung: 'de', 'en' oder '' */
+  /** language of the last utterance: 'de', 'en' or '' */
   lang: string
-  /** Sprechende bis erster Ton der letzten Antwort von Claude, in ms */
+  /** end of speech to the first sound of Claude's last reply, in ms */
   latencyMs: number | null
-  /** Sprechende bis erster Ton überhaupt (auch Quittung), in ms */
+  /** end of speech to the first sound of any kind (acknowledgement included), in ms */
   firstSoundMs: number | null
-  /** Mikrofonpegel 0 bis 1 */
+  /** microphone level, 0 to 1 */
   level: number
-  /** Hinweis oder Fehler */
+  /** notice or error */
   message: string
-  /** Erkennung und Stimme, wie die Engine sie meldet */
+  /** recognition and voice, as the engine reports them */
   engine: string
 }
 

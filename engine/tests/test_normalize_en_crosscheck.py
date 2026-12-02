@@ -1,12 +1,12 @@
-"""Gegenprobe für argus_voice.normalize_en, unabhängig vom Test des Erbauers hergeleitet.
+"""Cross-check for argus_voice.normalize_en, derived independently of the builder's tests.
 
-Quellen der Fälle: die Vorgabe des Moduls (Zahlen, Jahre, Beträge, Daten, Zeiten, Bereiche, Einheiten, Abkürzungen,
-Vorzeichen, Brüche, Potenzen) und die Tests des Vorgängers ``agent-voice`` (deutsche Normalisierung, englischer Modus,
-Satz-Zerleger, sprechbar), sinngemäß ins Englische übertragen. Wo der Vorgänger Ziffern stehen ließ, gilt die Vorgabe:
-alles wird ausgeschrieben.
+Sources of the cases: the module's specification (numbers, years, amounts, dates, times, ranges, units, abbreviations,
+signs, fractions, powers) and the tests of the predecessor ``agent-voice`` (German normalization, English mode,
+sentence splitter, speakable), carried over into English by meaning. Where the predecessor left digits in place, the
+specification applies: everything is spelled out.
 
-Ein Teil der Fälle prüft das Zusammenspiel in der Kette ``speakable`` -> ``normalize_en``: ``speakable`` macht aus
-„ = “ schon „ equals “, bevor die Normalisierung den Satz sieht.
+Some of the cases check the interplay in the chain ``speakable`` -> ``normalize_en``: ``speakable`` already turns
+" = " into " equals " before the normalization sees the sentence.
 """
 import re
 import time
@@ -15,18 +15,18 @@ import pytest
 
 from argus_voice.normalize_en import normalize_en
 
-# ------------------------------------------------------------------------------------------------ Jahreszahlen
+# ------------------------------------------------------------------------------------------------ Years
 YEARS = [
-    # Aufzählung von Jahren: Komma und „and“ tragen den Jahres-Zusammenhang weiter
+    # List of years: the comma and "and" carry the year context forward
     ("We shipped in 2023, 2024 and 2025.",
      "We shipped in twenty twenty-three, twenty twenty-four and twenty twenty-five."),
     ("in 2020 or 2021", "in twenty twenty or twenty twenty-one"),
-    # „as of 2025“ ist eine typische Formulierung in Antworten
+    # "as of 2025" is a typical phrase in answers
     ("As of 2025, it works.", "As of twenty twenty-five, it works."),
     ("by the end of 2026", "by the end of twenty twenty-six"),
-    # Nach dem Komma eine Menge, kein Jahr
+    # After the comma a quantity, not a year
     ("In 2023, 1500 people came.", "In twenty twenty-three, one thousand five hundred people came."),
-    # Tausender-Komma: nie ein Jahr
+    # Thousands comma: never a year
     ("We have 2,026 users.", "We have two thousand twenty-six users."),
     ("1984 by George Orwell", "nineteen eighty-four by George Orwell"),
     ("2000 people came.", "two thousand people came."),
@@ -34,9 +34,9 @@ YEARS = [
     ("1990–95", "nineteen ninety to ninety-five"),
 ]
 
-# ------------------------------------------------------------------------------------------------ Zahlen
+# ------------------------------------------------------------------------------------------------ Numbers
 NUMBERS = [
-    # Satz-Zerleger des Vorgängers: Zahl am Satzende
+    # Predecessor's sentence splitter: number at the end of a sentence
     ("Multiply it by 17. That gives 510.", "Multiply it by seventeen. That gives five hundred ten."),
     ("That is 3,000 euros.", "That is three thousand euros."),
     ("1,000,000", "one million"),
@@ -44,12 +44,12 @@ NUMBERS = [
     ("-0.5", "minus zero point five"),
     ("It takes 1 hour.", "It takes one hour."),
     ("1 million inhabitants", "one million inhabitants"),
-    # Postleitzahlen und Vorwahlen liest man Ziffer für Ziffer (Vorgänger: „PLZ 52062“)
+    # ZIP codes and area codes are read digit by digit (predecessor: "PLZ 52062")
     ("ZIP code 90210", "ZIP code nine zero two one zero"),
     ("Dial area code 415 first.", "Dial area code four one five first."),
 ]
 
-# ------------------------------------------------------------------------------------------------ Beträge, Prozent
+# ------------------------------------------------------------------------------------------------ Money, percent
 MONEY = [
     ("It costs $9.99/month.", "It costs nine dollars and ninety-nine cents per month."),
     ("$0.01", "one cent"),
@@ -62,27 +62,27 @@ MONEY = [
     ("2 ‰", "two per mille"),
 ]
 
-# ------------------------------------------------------------------------------------------------ Vorzeichen
+# ------------------------------------------------------------------------------------------------ Signs
 SIGNS = [
-    ("+/- 5%", "plus or minus five percent"),  # ASCII-Form von ±, auch mit Leerzeichen
-    ("−3", "minus three"),  # echtes Minuszeichen
-    ("UTC-5", "UTC minus five"),  # Zeitzone: das Vorzeichen zählt
+    ("+/- 5%", "plus or minus five percent"),  # ASCII form of ±, also with a space
+    ("−3", "minus three"),  # real minus sign
+    ("UTC-5", "UTC minus five"),  # time zone: the sign counts
     ("UTC+1", "UTC plus one"),
     ("between -10 and 10", "between minus ten and ten"),
-    ("C++17 is out.", "C++ seventeen is out."),  # „++“ ist kein Vorzeichen
+    ("C++17 is out.", "C++ seventeen is out."),  # "++" is not a sign
 ]
 
-# ------------------------------------------------------------------------------------------------ Datum
+# ------------------------------------------------------------------------------------------------ Dates
 DATES = [
     ("Tuesday, November 17, 2026", "Tuesday, November seventeenth, twenty twenty-six"),
     ("Sept. 1, 2026", "September first, twenty twenty-six"),
     ("1 January 2027", "January first, twenty twenty-seven"),
     ("11/14/26", "November fourteenth, twenty twenty-six"),
-    ("11-14-2026", "November fourteenth, twenty twenty-six"),  # amerikanisch mit Bindestrichen
+    ("11-14-2026", "November fourteenth, twenty twenty-six"),  # American with hyphens
     ("since 02/01/1999", "since February first, nineteen ninety-nine"),
-    # Vorgänger: „vom 14.11. bis 16.11.2026“
+    # Predecessor: "vom 14.11. bis 16.11.2026"
     ("from 11/14 to 11/16/2026", "from November fourteenth to November sixteenth, twenty twenty-six"),
-    # Tagesbereiche in einem Monat
+    # Day ranges within one month
     ("The conference runs Nov 14–16, 2026.",
      "The conference runs November fourteenth to sixteenth, twenty twenty-six."),
     ("14–16 Nov", "November fourteenth to sixteenth"),
@@ -90,23 +90,23 @@ DATES = [
      "Your meeting is on Monday, November seventeenth at three thirty PM."),
 ]
 
-# ------------------------------------------------------------------------------------------------ Uhrzeit
+# ------------------------------------------------------------------------------------------------ Times of day
 TIMES = [
     ("We start at 7:30 a.m.", "We start at seven thirty AM."),
     ("07:05", "seven oh five"),
     ("12:30 AM", "twelve thirty AM"),
     ("1:05 PM", "one oh five PM"),
     ("10–12 a.m.", "ten to twelve AM."),
-    # Bereich zwischen zwei Uhrzeiten mit AM/PM: der Strich heißt „to“
+    # Range between two times with AM/PM: the dash means "to"
     ("Open 9am-5pm.", "Open nine AM to five PM."),
     ("Office hours: 9 AM - 5 PM", "Office hours: nine AM to five PM"),
     ("9:30am-5pm", "nine thirty AM to five PM"),
     ("9am-5:30pm", "nine AM to five thirty PM"),
-    # ... aber ein Gedankenstrich nach einer Uhrzeit bleibt einer
+    # ... but a punctuation dash after a time stays one
     ("Meet at 9 AM - two of us will be there.", "Meet at nine AM - two of us will be there."),
 ]
 
-# ------------------------------------------------------------------------------------------------ Einheiten
+# ------------------------------------------------------------------------------------------------ Units
 UNITS = [
     ("-40°F", "minus forty degrees Fahrenheit"),
     ("1 ms", "one millisecond"),
@@ -122,38 +122,38 @@ UNITS = [
     ("The timeout is 20s.", "The timeout is twenty seconds."),
     ("9.81 m/s²", "nine point eight one meters per second squared"),
     ("9.81 m/s^2", "nine point eight one meters per second squared"),
-    # Einheit hinter einer Zehnerpotenz
+    # Unit after a power of ten
     ("3 × 10^8 m/s", "three times ten to the power of eight meters per second"),
     ("10^-3 m", "ten to the power of minus three meters"),
 ]
 
-# ------------------------------------------------------------------------------------------------ Versionen
+# ------------------------------------------------------------------------------------------------ Versions
 VERSIONS = [
     ("macOS 15.1", "macOS fifteen point one"),
     ("iOS 18.2.1", "iOS eighteen point two point one"),
     ("Claude 3.5 Sonnet", "Claude three point five Sonnet"),
     ("Version 2.0.1", "Version two point zero point one"),
-    ("The value is 3.12.", "The value is three point one two."),  # ohne Produktwort eine Dezimalzahl
-    # Englischer Modus des Vorgängers (dort blieben die Ziffern stehen)
+    ("The value is 3.12.", "The value is three point one two."),  # without a product word, a decimal number
+    # Predecessor's English mode (the digits stayed there)
     ("In the 1990s we had 17% and Python 3.12.",
      "In the nineteen nineties we had seventeen percent and Python three point twelve."),
 ]
 
-# ------------------------------------------------------------------------------------------------ Abkürzungen
+# ------------------------------------------------------------------------------------------------ Abbreviations
 ABBREVIATIONS = [
     ("Mr. and Mrs. Smith", "mister and missus Smith"),
     ("Dr. and Mrs. Jones", "doctor and missus Jones"),
-    # Satz-Zerleger des Vorgängers
+    # Predecessor's sentence splitter
     ("Mr. Smith said e.g. the README is fine.", "mister Smith said for example the README is fine."),
     ("We bought fruit (apples, pears, etc.) and left.", "We bought fruit (apples, pears, et cetera) and left."),
     ("e.g., this", "for example, this"),
-    # Straßen nach einem Namen bleiben Straßen
+    # Streets after a name stay streets
     ("Elm Dr. and Oak St.", "Elm Drive and Oak Street."),
 ]
 
-# ------------------------------------------------------------------------------------------------ Mathematik
+# ------------------------------------------------------------------------------------------------ Math
 MATH = [
-    # Vorgänger: „n+1 und n-1“, „n/2 Schritte“, „x^2 + 2x“, „f(x) = 2x + 1“, „Nimm das 2x täglich.“, „√2“
+    # Predecessor: "n+1 und n-1", "n/2 Schritte", "x^2 + 2x", "f(x) = 2x + 1", "Nimm das 2x täglich.", "√2"
     ("n+1 and n-1", "n plus one and n minus one"),
     ("n/2 steps", "n over two steps"),
     ("x^2 + 2x", "x squared plus two x"),
@@ -164,10 +164,10 @@ MATH = [
     ("O(2^n)", "O(two to the power of n)"),
     ("10^(-3)", "ten to the power of minus three"),
     ("6.022 × 10^23", "six point zero two two times ten to the power of twenty-three"),
-    ("3×10^8", "three times ten to the power of eight"),  # keine Abmessung („by“)
-    # Rechnung statt Bruch
+    ("3×10^8", "three times ten to the power of eight"),  # not a dimension ("by")
+    # Arithmetic instead of a fraction
     ("10/2 = 5", "ten over two equals five"),
-    # So kommt „10 - 3 = 7“ aus speakable: „=“ ist schon „equals“
+    # This is how "10 - 3 = 7" comes out of speakable: "=" is already "equals"
     ("10 - 3 equals 7", "ten minus three equals seven"),
     ("7/12 of the pie", "seven twelfths of the pie"),
     ("9/10 dentists", "nine out of ten dentists"),
@@ -177,7 +177,7 @@ MATH = [
     ("f(n-1) + f(n-2)", "f(n minus one) plus f(n minus two)"),
 ]
 
-# ------------------------------------------------------------------------------------------------ Bereiche mit Größe
+# ------------------------------------------------------------------------------------------------ Ranges with magnitude
 RANGES = [
     ("Salaries are 50k-60k.", "Salaries are fifty to sixty thousand."),
     ("500k–2M users", "five hundred thousand to two million users"),
@@ -185,16 +185,16 @@ RANGES = [
     ("May 5-10 is booked.", "May fifth to tenth is booked."),
 ]
 
-# ------------------------------------------------------------------------------------------------ Gegenproben
-# Fälle, die eine der neuen Regeln fälschlich treffen könnte; sie müssen bleiben, wie sie vorher waren.
+# ------------------------------------------------------------------------------------------------ Guards
+# Cases that one of the new rules could wrongly match; they must stay as they were before.
 GUARDS = [
-    ("Take it 2x/day.", "Take it two times per day."),  # „x“ vor „/“ ist „times“, keine Unbekannte
-    ("Zip 10 files into one archive.", "Zip ten files into one archive."),  # das Verb, keine Postleitzahl
-    ("The range 5 - 10 equals the default.", "The range five to ten equals the default."),  # Prosa-„equals“
-    ("Grade: a - 5 points off.", "Grade: a - five points off."),  # Artikel, keine Variable
-    ("Nov 1 - 3 PM works for me.", "November first - three PM works for me."),  # Stunde, kein Tagesbereich
-    ("They won 4-3 Sept 5.", "They won four to three September fifth."),  # Spielstand vor dem Datum
-    ("GPT-4 and COVID-19", "GPT four and COVID nineteen"),  # Namen, kein Minus
+    ("Take it 2x/day.", "Take it two times per day."),  # "x" before "/" is "times", not an unknown
+    ("Zip 10 files into one archive.", "Zip ten files into one archive."),  # the verb, not a ZIP code
+    ("The range 5 - 10 equals the default.", "The range five to ten equals the default."),  # "equals" in prose
+    ("Grade: a - 5 points off.", "Grade: a - five points off."),  # article, not a variable
+    ("Nov 1 - 3 PM works for me.", "November first - three PM works for me."),  # hour, not a day range
+    ("They won 4-3 Sept 5.", "They won four to three September fifth."),  # score before the date
+    ("GPT-4 and COVID-19", "GPT four and COVID nineteen"),  # names, not a minus
     ("Call 1-800-555-0199 today.", "Call one, eight hundred, five five five, zero one nine nine today."),
     ("The 5-4 decision", "The five to four decision"),
     ("x=5 and 1+1=2", "x equals five and one plus one equals two"),
@@ -209,12 +209,12 @@ def test_crosscheck_exact(text, expected):
     assert normalize_en(text) == expected
 
 
-# ------------------------------------------------------------------------------------------------ Unverändert
+# ------------------------------------------------------------------------------------------------ Unchanged
 UNCHANGED = [
-    "Hello, I am a robot.",  # Vorgänger: englischer Satz im deutschen Modus
+    "Hello, I am a robot.",  # predecessor: English sentence in German mode
     "Plan B and vitamin C",
     "O(n log n)",
-    "The letter m and the s stay.",  # Einheiten nur nach Zahlen (Vorgänger: „Der Buchstabe m und das s“)
+    "The letter m and the s stay.",  # units only after numbers (predecessor: "Der Buchstabe m und das s")
     "Henry V. was king.",
     "The e-mail is here.",
     "Is it TCP/IP?",
@@ -233,7 +233,7 @@ def test_crosscheck_unchanged(text):
     assert normalize_en(text) == text
 
 
-# ------------------------------------------------------------------------------------------------ Eigenschaften
+# ------------------------------------------------------------------------------------------------ Properties
 def test_crosscheck_no_digits_or_carets_remain():
     for text, _ in EXACT:
         out = normalize_en(text)
@@ -261,4 +261,4 @@ def test_crosscheck_fast():
     for text in texts:
         normalize_en(text)
     mean = (time.perf_counter() - start) / len(texts)
-    assert mean < 0.001, f"{mean * 1e3:.2f} ms je Satz"
+    assert mean < 0.001, f"{mean * 1e3:.2f} ms per sentence"

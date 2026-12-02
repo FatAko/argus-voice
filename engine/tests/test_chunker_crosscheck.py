@@ -1,9 +1,9 @@
-"""Gegenprüfung des Satzzerlegers: knifflige Fälle aus der Spezifikation und aus den Tests des alten Projekts.
+"""Cross-check of the sentence chunker: tricky cases from the specification and from the tests of the old project.
 
-Die Erwartungen aus ``agent-voice/engine/tests`` (test_chunker, test_english, test_normalize, test_speakable) sind auf
-die neue Schnittstelle übertragen. Wo sie der Spezifikation widersprechen, gilt die Spezifikation (siehe Kommentare).
-Jeder Fall wird zusätzlich Zeichen für Zeichen, in festen und in zufälligen Stücken gefüttert: Das Ergebnis muss
-dasselbe sein.
+The expectations from ``agent-voice/engine/tests`` (test_chunker, test_english, test_normalize, test_speakable)
+are carried over to the new interface. Where they contradict the specification, the specification wins (see the
+comments). In addition, every case is fed character by character, in fixed and in random pieces: the result must
+be the same.
 """
 import random
 
@@ -37,12 +37,12 @@ def feed_random(text, seed, **kw):
 
 
 def chunks(text, **kw):
-    """Ergebnis auf einmal gefüttert; prüft, dass jede Stückelung dasselbe ergibt."""
+    """Result when fed all at once; checks that every way of cutting the text gives the same."""
     whole = feed_all(text, **kw)
     for step in (1, 2, 3, 5):
-        assert feed_steps(text, step, **kw) == whole, f"Stückgröße {step} weicht ab"
+        assert feed_steps(text, step, **kw) == whole, f"piece size {step} differs"
     for seed in range(3):
-        assert feed_random(text, seed, **kw) == whole, f"Zufallsstücke (seed {seed}) weichen ab"
+        assert feed_random(text, seed, **kw) == whole, f"random pieces (seed {seed}) differ"
     return whole
 
 
@@ -50,7 +50,7 @@ def speakable(text):
     return [ch for ch in text if ch.isalnum()]
 
 
-# --- aus dem alten Projekt: test_chunker.py und test_english.py ---------------------------------------------------
+# --- From the old project: test_chunker.py and test_english.py ----------------------------------------------------
 
 @pytest.mark.parametrize("text, expected", [
     ("17 % von 3.000 € sind 510 €. Du nimmst 1 % und multiplizierst das mit 17. Das ergibt 510 €.",
@@ -65,7 +65,7 @@ def test_old_project_chunker_expectations(text, expected):
     assert chunks(text) == expected
 
 
-# --- Ordnungszahlen und Daten (Fälle aus test_normalize.py / test_speakable.py) ------------------------------------
+# --- Ordinals and dates (cases from test_normalize.py / test_speakable.py) -----------------------------------------
 
 @pytest.mark.parametrize("sentence", [
     "Das war am 2. Tag.",
@@ -80,21 +80,21 @@ def test_old_project_chunker_expectations(text, expected):
     "Am Samstag, 14.11.2026, um 9 Uhr.",
     "Der 3.10. ist ein Feiertag.",
     "14. November ist der Termin.",
-    # Aufzählung von Ordnungszahlen: die zweite Zahl ist genauso Ordnungszahl wie die erste.
+    # List of ordinals: the second number is just as much an ordinal as the first.
     "Sie kamen auf den 3. und 4. Platz.",
     "Das gilt für die 1., 2. und 3. Klasse.",
     "Das betrifft den 3. bzw. 4. Lauf.",
-    # Unbestimmte Artikel und weitere Begleiter vor der Ordnungszahl.
+    # Indefinite articles and other determiners before the ordinal.
     "Ein 2. Versuch lohnt sich.",
     "Wir brauchen eine 2. Meinung.",
     "Jede 3. Anfrage schlägt fehl.",
     "Diese 2. Variante ist besser.",
-    # Ohne Begleiter, aber vor einem typischen Ordnungszahl-Nomen (alter Test aus test_speakable.py).
+    # Without a determiner, but before a typical ordinal noun (old test from test_speakable.py).
     "Er wurde 3. Sieger, dann 2. Platz.",
     "Als 1. Schritt öffnest du die Datei.",
     "Das ist eine Gleichung 2. Grades.",
-    "Der 1000. Kunde bekommt ein Geschenk.",  # vierstellig, aber nach „der“: Ordnungszahl, keine Jahreszahl
-    # Aufzählung in einer Zeile.
+    "Der 1000. Kunde bekommt ein Geschenk.",  # four digits, but after "der": an ordinal, not a year
+    # List within one line.
     "Es gibt drei Schritte: 1. Öffnen, 2. Speichern, 3. Schließen.",
 ])
 def test_ordinals_and_dates_stay_together(sentence):
@@ -102,20 +102,20 @@ def test_ordinals_and_dates_stay_together(sentence):
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("Ich habe 3. Dann ging ich.", ["Ich habe 3.", "Dann ging ich."]),  # alter Test aus test_normalize.py
+    ("Ich habe 3. Dann ging ich.", ["Ich habe 3.", "Dann ging ich."]),  # old test from test_normalize.py
     ("Wir treffen uns am 3.10. Danach essen wir.", ["Wir treffen uns am 3.10.", "Danach essen wir."]),
     ("Die Mauer fiel am 09.11.1989. Danach war alles anders.",
      ["Die Mauer fiel am 09.11.1989.", "Danach war alles anders."]),
     ("Zahlbar bis zum 14.11.2026. Bitte pünktlich überweisen.",
      ["Zahlbar bis zum 14.11.2026.", "Bitte pünktlich überweisen."]),
     ("Heute ist der 14.11.2026! Super.", ["Heute ist der 14.11.2026!", "Super."]),
-    # Jahreszahlen sind keine Ordnungszahlen, auch nicht nach „seit“, „bis“, „ab“.
+    # Years are not ordinals, not even after "seit", "bis", "ab".
     ("Das gibt es seit 2019. Inzwischen nutzen es viele.", ["Das gibt es seit 2019.", "Inzwischen nutzen es viele."]),
     ("Das gilt bis 2030. Experten erwarten mehr.", ["Das gilt bis 2030.", "Experten erwarten mehr."]),
     ("Das gilt ab 2025. Ältere Versionen laufen aus.", ["Das gilt ab 2025.", "Ältere Versionen laufen aus."]),
-    # Ein großes Wort danach, das kein typisches Ordnungszahl-Nomen ist: Satzende.
+    # A capitalized word after it that is not a typical ordinal noun: sentence end.
     ("Wir nutzen Python 3. Version 4 kommt später.", ["Wir nutzen Python 3.", "Version 4 kommt später."]),
-    # Die Aufzählungsregel darf echte Satzenden nicht verschlucken.
+    # The list rule must not swallow real sentence ends.
     ("Am 3. Mai waren es 2, 3 und 17. Das ist viel.", ["Am 3. Mai waren es 2, 3 und 17.", "Das ist viel."]),
     ("Pi ist ungefähr 3.14. Das reicht meistens.", ["Pi ist ungefähr 3.14.", "Das reicht meistens."]),
     ("Der Server läuft auf 192.168.1.10. Docker meldet keinen Fehler.",
@@ -127,7 +127,7 @@ def test_number_at_sentence_end(text, expected):
     assert chunks(text) == expected
 
 
-# --- Abkürzungen (Fälle aus test_normalize.py und test_english.py) -------------------------------------------------
+# --- Abbreviations (cases from test_normalize.py and test_english.py) ----------------------------------------------
 
 @pytest.mark.parametrize("sentence", [
     "Das wurde 500 v. Chr. gegründet.",
@@ -155,12 +155,12 @@ def test_abbreviations_do_not_split(sentence):
 
 
 def test_usw_before_capital_follows_the_spec_not_the_old_normalizer():
-    # Das alte test_normalize.py liest „Äpfel usw. Danach …“ als Satzende. Die Spezifikation sagt: nach „usw.“ wird
-    # nie geteilt. Die Spezifikation gilt; die Normalisierung bekommt dann beide Sätze in einem Stück.
+    # The old test_normalize.py reads "Äpfel usw. Danach …" as a sentence end. The specification says: never split
+    # after "usw.". The specification wins; the normalization then gets both sentences in one piece.
     assert chunks("Wir kaufen Äpfel usw. Danach gehen wir.") == ["Wir kaufen Äpfel usw. Danach gehen wir."]
 
 
-# --- Anführungszeichen, Klammern, Markdown, Auslassungen ------------------------------------------------------------
+# --- Quotation marks, brackets, Markdown, ellipses ------------------------------------------------------------------
 
 @pytest.mark.parametrize("text, expected", [
     ("Er fragte: „Kommst du mit?“ Sie nickte.", ["Er fragte: „Kommst du mit?“", "Sie nickte."]),
@@ -169,7 +169,7 @@ def test_usw_before_capital_follows_the_spec_not_the_old_normalizer():
     ("„Wirklich?!“ Ja, wirklich.", ["„Wirklich?!“", "Ja, wirklich."]),
     ("Das ist **wichtig!** Und das auch.", ["Das ist **wichtig!**", "Und das auch."]),
     ("Hmm… na gut. Los geht's.", ["Hmm… na gut.", "Los geht's."]),
-    ("Achtung! wichtig ist nur das.", ["Achtung! wichtig ist nur das."]),  # klein danach: Fortsetzung
+    ("Achtung! wichtig ist nur das.", ["Achtung! wichtig ist nur das."]),  # lower case after it: continuation
 ])
 def test_quotes_brackets_markdown(text, expected):
     assert chunks(text) == expected
@@ -185,7 +185,7 @@ def test_addresses_at_sentence_end(text, expected):
     assert chunks(text) == expected
 
 
-# --- Zeilen und Leerraum -------------------------------------------------------------------------------------------
+# --- Lines and whitespace ------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text, expected", [
     ("Zeile eins\r\nZeile zwei\r\n", ["Zeile eins", "Zeile zwei"]),
@@ -199,10 +199,10 @@ def test_lines_and_whitespace(text, expected):
     assert chunks(text) == expected
 
 
-# --- erster Halbsatz -----------------------------------------------------------------------------------------------
+# --- First clause --------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text, words, expected", [
-    # Ein Strich zwischen Zahlen ist ein Bereich („zehn bis zwölf“), keine Fuge.
+    # A dash between numbers is a range ("zehn bis zwölf"), not a split point.
     ("Das dauert 10 – 12 Minuten, dann ist es fertig.", 3, ["Das dauert 10 – 12 Minuten,", "dann ist es fertig."]),
     ("Heute sind es 20 °C – 25 °C, morgen wird es kühler.", 2,
      ["Heute sind es 20 °C – 25 °C,", "morgen wird es kühler."]),
@@ -215,7 +215,7 @@ def test_first_clause(text, words, expected):
     assert chunks(text, first_clause_words=words) == expected
 
 
-# --- kurze Sätze zurückhalten --------------------------------------------------------------------------------------
+# --- Holding back short sentences ----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text, kw, expected", [
     ("Hi!\n\nWie geht es dir?", {"min_words": 2}, ["Hi!\nWie geht es dir?"]),
@@ -227,7 +227,7 @@ def test_min_words(text, kw, expected):
     assert chunks(text, **kw) == expected
 
 
-# --- zu lange Sätze ------------------------------------------------------------------------------------------------
+# --- Sentences that are too long -----------------------------------------------------------------------------------
 
 def test_long_sentence_is_not_split_inside_a_number_range():
     text = "Wir erwarten morgen tagsüber 20 – 25 Grad bei viel Sonne."
@@ -247,7 +247,7 @@ def test_long_sentence_split_before_conjunction(text, limit, expected):
     assert chunks(text, max_chars=limit) == expected
 
 
-# --- Strom: früh ausgeben, aber erst wenn sicher -------------------------------------------------------------------
+# --- Stream: emit early, but only when certain ---------------------------------------------------------------------
 
 def test_coordinated_ordinal_waits_for_the_noun():
     c = SentenceChunker()

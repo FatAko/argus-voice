@@ -1,17 +1,17 @@
-"""Zuhören: Sprache erkennen, Satzende erkennen, Reinreden erkennen, vorläufig einreichen und bestätigen.
+"""Listening: detect speech, detect the end of turn, detect barge-in, submit provisionally and confirm.
 
-Ablauf einer Äußerung
-  1. Silero VAD meldet Sprache: 4 Rahmen (128 ms) am Stück eröffnen eine Äußerung, solange die Stimme spricht
-     genügen 2 der letzten 4 (schnelles Reinreden). Was davor lag, kommt als Vorlauf (384 ms) mit.
-  2. Beim ersten stillen Rahmen startet Parakeet schon die Erkennung (spekulativ, meist fertig, bevor das Satzende
-     entschieden ist).
-  3. Nach 128 ms Stille urteilt Smart Turn am Klang, ``turn.decide`` mit dem Wortlaut:
-       done   -> Äußerung endgültig (``on_utterance(final)``)
-       likely -> Äußerung *vorläufig* (``on_utterance(provisional)``): Claude fängt schon an. Nach ``confirm_pause``
-                 Stille kommt ``on_confirm``; spricht der Nutzer vorher weiter, ``on_retract`` und weiter zuhören.
-       wait   -> weiter zuhören, nach Ablauf der Wartezeit ohne Sprache wird endgültig eingereicht.
-  4. Spricht der Mensch, während die Stimme spricht, verstummt sie sofort (``pause``). Erst wenn Wörter erkannt
-     sind, die nicht das eigene Echo sind, gilt sie als unterbrochen; sonst spricht sie weiter (``resume``).
+Course of an utterance
+  1. Silero VAD reports speech: 4 frames (128 ms) in a row open an utterance; while the voice is speaking, 2 of the
+     last 4 are enough (fast barge-in). What came before is included as pre-roll (384 ms).
+  2. At the first silent frame Parakeet already starts recognition (speculatively; usually done before the end of
+     turn is decided).
+  3. After 128 ms of silence Smart Turn judges by the sound, ``turn.decide`` by the wording:
+       done   -> utterance final (``on_utterance(final)``)
+       likely -> utterance *provisional* (``on_utterance(provisional)``): Claude already starts. After ``confirm_pause``
+                 of silence: ``on_confirm``; if the user keeps talking before that: ``on_retract``, keep listening.
+       wait   -> keep listening; once the wait time has passed without speech, the utterance is submitted as final.
+  4. If the person speaks while the voice is speaking, the voice goes silent at once (``pause``). Only once words are
+     recognized that are not its own echo does it count as interrupted; otherwise it keeps speaking (``resume``).
 """
 from __future__ import annotations
 
@@ -30,20 +30,20 @@ from .speech import CLIP_KINDS
 from .turn import TurnRules, decide, is_stop_command, sounds_like_stop
 
 FRAME_S = 0.032
-_WORD = re.compile(r"[A-Za-zÄÖÜäöüß]{2,}|\d+")  # Zahlen zählen als Wörter („Fünf.“ erkennt Parakeet als „5.“)
+_WORD = re.compile(r"[A-Za-zÄÖÜäöüß]{2,}|\d+")  # numbers count as words (Parakeet transcribes "Fünf." as "5.")
 
 
 @dataclass
 class ListenConfig:
     vad_on: float = 0.5
-    vad_barge: float = 0.4  # solange die Stimme spricht: AEC dämpft im Gegensprechen auch die Stimme des Menschen
+    vad_barge: float = 0.4  # while the voice is speaking: in double-talk, AEC also attenuates the person's voice
     vad_off: float = 0.35
-    start_frames: int = 4  # 128 ms Sprache am Stück eröffnen eine Äußerung
-    barge_frames: int = 2  # während die Stimme spricht: 2 der letzten 4 Rahmen
-    endpoint_frames: int = 4  # 128 ms Stille: Satzende prüfen
+    start_frames: int = 4  # 128 ms of speech in a row open an utterance
+    barge_frames: int = 2  # while the voice is speaking: 2 of the last 4 frames
+    endpoint_frames: int = 4  # 128 ms of silence: check for the end of turn
     max_utterance_s: float = 25.0
-    partial_every: int = 19  # alle ~0,6 s Sprache eine Teil-Erkennung für die Anzeige
-    echo_check: bool = True  # eigenes Echo von einem Einwurf unterscheiden (über Kopfhörer aus)
+    partial_every: int = 19  # a partial recognition for the display every ~0.6 s of speech
+    echo_check: bool = True  # tell the voice's own echo from an interjection (off with headphones)
     rules: TurnRules = field(default_factory=TurnRules)
 
 
@@ -53,13 +53,13 @@ class Utterance:
     text: str
     lang: str
     t_start: float
-    t_end: float  # letzter Sprach-Rahmen
+    t_end: float  # last speech frame
     t_commit: float
     p_complete: float
     status: str  # 'final' | 'provisional'
     why: str
-    replaces: int | None = None  # Id einer zurückgezogenen vorläufigen Äußerung, die diese vervollständigt
-    interrupted: dict | None = None  # {"spoken": …}, wenn die Stimme dabei unterbrochen wurde
+    replaces: int | None = None  # id of a retracted provisional utterance that this one completes
+    interrupted: dict | None = None  # {"spoken": ...} if the voice was interrupted by it
     stt_ms: float = 0.0
     turn_ms: float = 0.0
 
@@ -92,35 +92,35 @@ class Listener:
         self.partial_future = None
         self.frames_since_partial = 0
         self.heard = ""
-        # Angefangenes, das auf Fortsetzung wartet
+        # started text that waits for its continuation
         self.pending_text = ""
         self.pending_lang = lang_hint
         self.pending_t_start = 0.0
         self.pending_t_end = 0.0
         self.pending_deadline: float | None = None
-        # vorläufig eingereicht, wartet auf Bestätigung
+        # submitted provisionally, waits for confirmation
         self.provisional: Utterance | None = None
         self.confirm_deadline: float | None = None
         self.retracted_id: int | None = None
-        # Reinreden
+        # barge-in
         self.barge = False
-        self.barge_words = False  # dieses Reinreden hat schon echte Wörter gebracht: Geräusche lassen nicht weitersprechen
+        self.barge_words = False  # this barge-in already brought real words: a noise no longer lets the voice resume
         self.barge_spoken = ""
-        self.forced = False  # sehr lange Äußerung: Ende schon erzwungen
+        self.forced = False  # very long utterance: end already forced
         self.false_starts = 0
 
-    # ------------------------------------------------------------------------------------------ Steuerung
+    # ------------------------------------------------------------------------------------------ Control
     def set_muted(self, muted: bool) -> None:
         with self.lock:
             self.muted = muted
             if muted:
-                self.epoch += 1  # laufende Prüfungen verwerfen
+                self.epoch += 1  # discard running checks
                 self._reset_segment()
                 self.pending_text, self.pending_deadline, self.retracted_id = "", None, None
-                if self.barge:  # Reinreden ohne Ergebnis: die Stimme spricht weiter
+                if self.barge:  # barge-in without a result: the voice keeps speaking
                     self.barge = self.barge_words = False
                     self.speaker.audio.resume()
-                if self.provisional is not None:  # der Mensch hat aufgehört zu reden: bestätigt
+                if self.provisional is not None:  # the person has stopped talking: confirmed
                     utt, self.provisional, self.confirm_deadline = self.provisional, None, None
                     self.turn_frames = []
                     self._confirm(utt)
@@ -134,28 +134,28 @@ class Listener:
         try:
             self.on_confirm(utt)
         except Exception as exc:
-            self.on_event("error", text=f"Bestätigen: {type(exc).__name__}: {exc}")
+            self.on_event("error", text=f"Confirming: {type(exc).__name__}: {exc}")
 
     def _barge_now(self) -> None:
-        """Die Stimme sofort anhalten, weil der Mensch spricht. Eine bloße Quittung oder ein Hinweis wird einfach
-        verworfen: Darüber hinwegzureden heißt nicht, Claude zu unterbrechen."""
+        """Stop the voice at once because the person is speaking. A mere acknowledgement or notice is simply
+        dropped: talking over it does not mean interrupting Claude."""
         kind = self.speaker.audible_kind()
-        if kind is None or kind in CLIP_KINDS:  # nur Quittung, Begrüßung oder der Rest einer verworfenen Antwort
+        if kind is None or kind in CLIP_KINDS:  # only an acknowledgement, a greeting or the rest of a discarded reply
             self.speaker.drop_clips()
             return
         self.barge = True
         self.barge_words = False
         self.barge_spoken = self.speaker.spoken_text()
-        self.speaker.audio.pause()  # sofort verstummen
+        self.speaker.audio.pause()  # go silent at once
         stop_ms = (self.speaker.audio.pause_time - self.t_speech_start + self.speaker.audio.out_latency) * 1000
         self.on_event("barge_pause", stop_ms=round(stop_ms))
 
     @property
     def busy(self) -> bool:
-        """Jemand spricht oder eine Äußerung ist noch offen (Anzeige „hört zu“)."""
+        """Someone is speaking or an utterance is still open (display: "listening")."""
         return self.in_speech or bool(self.pending_text) or self.provisional is not None
 
-    # ------------------------------------------------------------------------------------------ Rahmen
+    # ------------------------------------------------------------------------------------------ Frames
     def on_frame(self, frame: np.ndarray, t: float) -> None:
         cfg = self.cfg
         if self.muted:
@@ -185,10 +185,10 @@ class Listener:
             if not self.barge and self.speaker is not None and self.speaker.speaking:
                 kind = self.speaker.audible_kind()
                 if kind is not None and kind not in CLIP_KINDS:
-                    self._barge_now()  # Claude setzt ein, während der Mensch noch spricht: nicht darüber reden
+                    self._barge_now()  # Claude starts while the person is still speaking: do not talk over them
             if p >= cfg.vad_off:
                 if self.silence:
-                    self.epoch += 1  # es wird weitergesprochen: laufende Prüfung verwerfen
+                    self.epoch += 1  # speech goes on: discard the running check
                 self.silence = 0
                 self.t_last_speech = t
                 self.frames_since_partial += 1
@@ -208,8 +208,8 @@ class Listener:
                     fut = self.stt_future[1] if self.stt_future and self.stt_future[0] == epoch else \
                         self.asr.submit(np.concatenate(self.utt), stale=self._stale(epoch))
                     turn_audio = np.concatenate(self.turn_frames[-250:])
-                    # Aus mehreren Teilen zusammengesetzt (Denkpause, zurückgezogen): das Ganze in einem Durchgang
-                    # neu erkennen. Mit mehr Kontext trifft Parakeet Wörter und Sprache besser als in kurzen Stücken.
+                    # Made of several parts (thinking pause, retracted): recognize all of it again in one pass.
+                    # With more context Parakeet gets words and the language right more often than in short pieces.
                     multi = bool(self.pending_text) or self.provisional is not None
                     full_fut = (self.asr.submit(np.concatenate(self.turn_frames), stale=self._stale(epoch))
                                 if multi and len(self.turn_frames) <= 940 else None)
@@ -217,7 +217,7 @@ class Listener:
                                      False, full_fut)
 
     def _stale(self, epoch: int):
-        """Für die Erkennung: Ist dieser Auftrag überholt (inzwischen weitergesprochen)? Dann wartet niemand darauf."""
+        """For recognition: is this job outdated (speech has gone on since)? Then nobody is waiting for it."""
         return lambda: epoch != self.epoch
 
     def _check_deadlines(self, t: float) -> None:
@@ -229,7 +229,7 @@ class Listener:
             self._confirm(utt)
         elif self.pending_text and self.pending_deadline is not None and now >= self.pending_deadline:
             self._commit(self.pending_text, self.pending_lang, self.pending_t_start, self.pending_t_end, 0.0,
-                         "final", "Wartezeit abgelaufen")
+                         "final", "wait time expired")
 
     def _partial_done(self, fut) -> None:
         try:
@@ -241,7 +241,7 @@ class Listener:
             self.on_event("hearing", text=self.heard)
 
     def _force_endpoint(self) -> None:
-        """Sehr lange Äußerung ohne Pause: jetzt abschließen (einmal, nicht bei jedem weiteren Rahmen)."""
+        """Very long utterance without a pause: close it now (once, not on every further frame)."""
         self.forced = True
         self.epoch += 1
         fut = self.asr.submit(np.concatenate(self.utt))
@@ -261,8 +261,8 @@ class Listener:
         self.t_speech_start = t - need * FRAME_S
         self.t_last_speech = t
         self.pending_deadline = None
-        # Eine vorläufige Äußerung wird hier nur angehalten (keine Bestätigung, solange gesprochen wird). Zurückgezogen
-        # wird sie erst, wenn wirklich Wörter kommen (_apply); ein Husten oder das eigene Echo kostet so nichts.
+        # A provisional utterance is only put on hold here (no confirmation while someone speaks). It is retracted
+        # only once real words come (_apply); a cough or the voice's own echo thus costs nothing.
         self.confirm_deadline = None
         if not self.pending_text and self.provisional is None:
             self.pending_t_start = self.t_speech_start
@@ -271,7 +271,7 @@ class Listener:
         self.on_event("speech_start")
 
     def _retract_provisional(self) -> None:
-        """Weitergesprochen, bevor die vorläufige Äußerung bestätigt war: zurückziehen, ihr Text wird der Anfang."""
+        """Speech went on before the provisional utterance was confirmed: retract it, its text becomes the start."""
         utt = self.provisional
         if utt is None:
             return
@@ -282,9 +282,9 @@ class Listener:
         try:
             self.on_retract(utt)
         except Exception as exc:
-            self.on_event("error", text=f"Zurückziehen: {type(exc).__name__}: {exc}")
+            self.on_event("error", text=f"Retracting: {type(exc).__name__}: {exc}")
 
-    # ------------------------------------------------------------------------------------------ Auswerten
+    # ------------------------------------------------------------------------------------------ Evaluation
     def _evaluate(self, epoch: int, turn_audio, fut, t_start: float, t_end: float, forced: bool = False,
                   full_fut=None) -> None:
         try:
@@ -298,7 +298,7 @@ class Listener:
                     return
                 self._apply(tr, p, t_start, t_end, turn_ms, forced, tr_full)
         except Exception as exc:
-            self.on_event("error", text=f"Satzende-Prüfung: {type(exc).__name__}: {exc}")
+            self.on_event("error", text=f"End-of-turn check: {type(exc).__name__}: {exc}")
             with self.lock:
                 if epoch != self.epoch:
                     return
@@ -312,7 +312,7 @@ class Listener:
                     self.pending_deadline = time.monotonic() + self.cfg.rules.wait_unsure
 
     def _looks_like_echo(self, text: str) -> bool:
-        """True, wenn das Gehörte fast wörtlich das zuletzt Gesagte der eigenen Stimme ist (Lautsprecher-Echo)."""
+        """True if what was heard is almost word for word what the voice itself said last (loudspeaker echo)."""
         if not self.cfg.echo_check or self.speaker is None:
             return False
         heard = [w.lower() for w in _WORD.findall(text)]
@@ -322,8 +322,8 @@ class Listener:
         if not own:
             return False
         m = difflib.SequenceMatcher(None, heard, own, autojunk=False).find_longest_match(0, len(heard), 0, len(own))
-        # Echo nur, wenn fast alles Gehörte wörtlich aus dem eigenen Text stammt: „Nein, nicht die Datei löschen“
-        # auf „Soll ich die Datei löschen?“ ist eine Antwort, kein Echo.
+        # Echo only if almost everything heard comes word for word from the voice's own text: "Nein, nicht die Datei
+        # löschen" in reply to "Soll ich die Datei löschen?" is an answer, not an echo.
         return m.size >= max(3, len(heard) - 1)
 
     def _apply(self, tr, p: float, t_start: float, t_end: float, turn_ms: float, forced: bool, tr_full=None) -> None:
@@ -334,7 +334,7 @@ class Listener:
         if self.barge and not self.barge_words and (not has_words or echo):
             self.barge = False
             self.false_starts += 1
-            self.speaker.audio.resume()  # Geräusch oder eigenes Echo: weitersprechen
+            self.speaker.audio.resume()  # noise or the voice's own echo: keep speaking
             self.on_event("barge_resume", text=text, echo=has_words)
             if self.provisional is not None:
                 self.confirm_deadline = time.monotonic() + 0.3
@@ -344,25 +344,25 @@ class Listener:
         if not has_words or echo:
             self.false_starts += 1
             self.on_event("noise", text=text)
-            if self.provisional is not None:  # nur ein Laut in der Bestätigungspause: gleich bestätigen
+            if self.provisional is not None:  # only a sound in the confirmation pause: confirm right away
                 self.confirm_deadline = time.monotonic() + 0.3
             elif self.pending_text:
-                # Ein wortloser Laut mitten in einer offenen Äußerung ist fast immer ein Füllwort („ähm“, „hm“), das
-                # Parakeet nicht mitschreibt: Der Mensch denkt noch nach, also länger warten, nicht kürzer.
+                # A wordless sound in the middle of an open utterance is almost always a filler word ("ähm", "hm")
+                # that Parakeet does not transcribe: the person is still thinking, so wait longer, not shorter.
                 self.pending_deadline = max(self.pending_deadline or 0.0,
                                             time.monotonic() + self.cfg.rules.wait_dangling)
             return
         if self.barge:
             self.barge_words = True
             if not is_stop_command(text) and sounds_like_stop(text):
-                text = "Stopp."  # beim Reinreden unter Echo verhört („čtof“): gemeint war der Stopp
+                text = "Stopp."  # misheard under echo during barge-in ("čtof"): a stop was meant
         if is_stop_command(text) and (self.pending_text or self.provisional is not None):
-            # „Nein, stopp.“ nach einer offenen oder vorläufigen Äußerung: das Vorige gilt nicht, der Stopp allein zählt
+            # "Nein, stopp." after an open or provisional utterance: what came before is void, only the stop counts
             if self.provisional is not None:
                 self._retract_provisional()
             self.pending_text = ""
             self.turn_frames = []
-            self._commit(text, tr.lang if tr else self.lang_hint, t_start, t_end, p, "final", "Stopp", turn_ms)
+            self._commit(text, tr.lang if tr else self.lang_hint, t_start, t_end, p, "final", "stop command", turn_ms)
             return
         if self.provisional is not None:
             self._retract_provisional()
@@ -375,11 +375,11 @@ class Listener:
         else:
             verdict, wait = decide(p, full, self.cfg.rules, self.lang_hint)
         start = self.pending_t_start if self.pending_text else t_start
-        # Beim Reinreden und bei Stopp-Befehlen gilt sofort: die Stimme ist schon angehalten bzw. soll es sein
+        # On barge-in and for stop commands it is final at once: the voice is already stopped or is meant to be
         if verdict == "done" or (verdict == "likely" and (self.barge or is_stop_command(full))):
-            self._commit(full, lang, start, t_end, p, "final", "lang" if forced else f"fertig (p={p:.2f})", turn_ms)
+            self._commit(full, lang, start, t_end, p, "final", "too long" if forced else f"done (p={p:.2f})", turn_ms)
         elif verdict == "likely":
-            self._commit(full, lang, start, t_end, p, "provisional", f"klingt fertig (p={p:.2f})", turn_ms)
+            self._commit(full, lang, start, t_end, p, "provisional", f"sounds done (p={p:.2f})", turn_ms)
             self.confirm_deadline = t_end + wait
         else:
             self.pending_text, self.pending_lang = full, lang
@@ -407,4 +407,4 @@ class Listener:
         try:
             self.on_utterance(utt)
         except Exception as exc:
-            self.on_event("error", text=f"Äußerung weitergeben: {type(exc).__name__}: {exc}")
+            self.on_event("error", text=f"Passing on utterance: {type(exc).__name__}: {exc}")

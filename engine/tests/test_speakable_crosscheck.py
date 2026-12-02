@@ -1,9 +1,9 @@
-"""Gegenprüfung von ``speakable``: unabhängig abgeleitete, knifflige Fälle aus der Vorgabe und aus den Tests des alten
-Projekts (dort andere Schnittstelle; wo die alte Erwartung der Vorgabe widerspricht, gilt die Vorgabe).
+"""Cross-check of ``speakable``: independently derived tricky cases from the specification and the old project's
+tests (a different interface there; where an old expectation contradicts the specification, the specification wins).
 
-Schwerpunkte: Inhalt darf nie verloren gehen (eine nackte Zahl als Antwort, Beträge |V|, Intervalle [a, b],
-hervorgehobene Wörter wie *Pause*), Zahlen bleiben für die Normalisierung stehen, und der Codeblock-Filter liefert bei
-jeder Zerstückelung des Stroms dasselbe.
+Focus: content must never get lost (a bare number as an answer, absolute values |V|, intervals [a, b], emphasized
+words like *Pause*), numbers stay for the normalization, and the code block filter gives the same result however
+the stream is cut up.
 """
 import random
 import re
@@ -24,21 +24,21 @@ def run(pieces):
 # ---------------------------------------------------------------------------------------------------------------
 
 FENCE_CASES = [
-    # (Strom, erwartete Ausgabe, entfernte Blöcke)
-    ("Vorher\r\n```py\r\nx = 1\r\n```\r\nNachher", "Vorher\r\n\r\nNachher", 1),                 # Windows-Zeilenenden
+    # (stream, expected output, removed blocks)
+    ("Vorher\r\n```py\r\nx = 1\r\n```\r\nNachher", "Vorher\r\n\r\nNachher", 1),                 # Windows line endings
     ("Liste:\n1. Schritt\n   ```bash\n   npm i\n   ```\n2. Weiter", "Liste:\n1. Schritt\n   \n2. Weiter", 1),
-    ("Text\n\t```\n\tcode\n\t```\nEnde", "Text\n\t\nEnde", 1),                                    # Tab-Einzug
-    ("A\n~~~\nx ``` y\n~~~\nB", "A\n\nB", 1),                     # Backticks schließen keinen Tilden-Block
-    ("A\n```\nx\n~~~\nnoch Code\n```\nB", "A\n\nB", 1),           # Tilden schließen keinen Backtick-Block
-    ("Text\n~~~~\nx\n~~~\nnoch\n~~~~\nEnde", "Text\n\nEnde", 1),  # kürzerer Tilden-Zaun schließt nicht
-    ("```\n```\nLeer", "\nLeer", 1),                              # leerer Block
-    ('Vor\n```python title="app.py" {1,3}\nx\n```\nNach', "Vor\n\nNach", 1),  # Info-Zeile mit Leerzeichen
+    ("Text\n\t```\n\tcode\n\t```\nEnde", "Text\n\t\nEnde", 1),                                    # tab indentation
+    ("A\n~~~\nx ``` y\n~~~\nB", "A\n\nB", 1),                     # backticks do not close a tilde block
+    ("A\n```\nx\n~~~\nnoch Code\n```\nB", "A\n\nB", 1),           # tildes do not close a backtick block
+    ("Text\n~~~~\nx\n~~~\nnoch\n~~~~\nEnde", "Text\n\nEnde", 1),  # a shorter tilde fence does not close
+    ("```\n```\nLeer", "\nLeer", 1),                              # empty block
+    ('Vor\n```python title="app.py" {1,3}\nx\n```\nNach', "Vor\n\nNach", 1),  # info string with spaces
     ("Vier ````x```` inline.", "Vier  inline.", 1),
-    ("Erst ```js\nlet a = `x`;\n``` dann", "Erst  dann", 1),      # einzelne Backticks im Block schließen nicht
+    ("Erst ```js\nlet a = `x`;\n``` dann", "Erst  dann", 1),      # single backticks inside the block do not close it
     ("Zwei Backticks `` am Ende", "Zwei Backticks `` am Ende", 0),
-    ("Text ~~~ mitten\n~~~\nBlock\n~~~\nEnde", "Text ~~~ mitten\n\nEnde", 1),  # Tilden mitten in der Zeile: Text
+    ("Text ~~~ mitten\n~~~\nBlock\n~~~\nEnde", "Text ~~~ mitten\n\nEnde", 1),  # tildes in the middle of a line: text
     ("x\n~~ durch ~~ y", "x\n~~ durch ~~ y", 0),
-    ("Ende```", "Ende", 1),                                        # Zaun ganz am Schluss: Block ohne Inhalt
+    ("Ende```", "Ende", 1),                                        # fence at the very end: block without content
     ("Hallo ~", "Hallo ~", 0),
 ]
 
@@ -54,7 +54,7 @@ def test_fence_cases_whole_split_and_char_by_char(text, expected, blocks):
 
 
 def test_random_partitions_give_the_same_text():
-    """Zufällige Zerstückelung (fester Startwert): Ergebnis und Blockzahl hängen nie von den Stücken ab."""
+    """Random partitions (fixed seed): result and block count never depend on the pieces."""
     text = ("Einleitung mit `inline` und ``zwei``.\n```python\nprint('```')\n```\nMitte ~5 Minuten, ~~alt~~.\n"
             "~~~sh\nls ~ ~~\n~~~\n````md\n```\ninnen\n```\n````\nA ```x``` B\nSchluss ```js\noffen")
     whole, fw = run([text])
@@ -72,9 +72,9 @@ def test_random_partitions_give_the_same_text():
 def test_in_block_follows_the_stream():
     f = CodeFenceFilter()
     assert f.feed("Text\n~~") == "Text\n"
-    assert not f.in_block                      # zwei Tilden: noch kein Zaun
+    assert not f.in_block                      # two tildes: no fence yet
     assert f.feed("~") == ""
-    assert f.in_block                          # drei Tilden am Zeilenanfang: Zaun steht fest
+    assert f.in_block                          # three tildes at the start of a line: the fence is certain
     assert f.feed("py\nx = 1\n~~") == ""
     assert f.in_block
     assert f.feed("~\nDanach") == "\nDanach"
@@ -84,7 +84,7 @@ def test_in_block_follows_the_stream():
 
 def test_tildes_held_at_delta_end_mid_line_are_released():
     f = CodeFenceFilter()
-    assert f.feed("ungefähr ~~~") == "ungefähr "  # könnte noch weitergehen, wird aber nie Zaun (nicht am Zeilenanfang)
+    assert f.feed("ungefähr ~~~") == "ungefähr "  # could still grow, but never becomes a fence (not at a line start)
     assert f.feed(" Text") == "~~~ Text"
     assert f.flush() == ""
 
@@ -96,29 +96,29 @@ def test_shorter_backtick_run_inside_block_does_not_close():
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# speakable(): Inhalt darf nicht verloren gehen
+# speakable(): content must not get lost
 # ---------------------------------------------------------------------------------------------------------------
 
 KEEP_CONTENT = [
-    # Eine nackte Zahl ist eine Antwort, kein leerer Listenpunkt („Wie viel ist 8 plus 9?“ – „17.“).
+    # A bare number is an answer, not an empty list item ("Wie viel ist 8 plus 9?" – "17.").
     ("de", "17.", "17."),
     ("de", "42", "42"),
-    # Beträge und Mächtigkeiten aus der Mathematik (altes Projekt: „|V| − 1 Durchläufe“) sind keine Tabellen.
+    # Absolute values and cardinalities from mathematics (old project: "|V| − 1 Durchläufe") are not tables.
     ("de", "|V| − 1 Durchläufe", "V − 1 Durchläufe"),
     ("de", "Für |V| Knoten und |E| Kanten gilt das.", "Für V Knoten und E Kanten gilt das."),
     ("de", "Wenn a || b gilt, dann x.", "Wenn a oder b gilt, dann x."),
     ("en", "Home|About|Contact", "Home, About, Contact"),
-    # Eckige Klammern mit Inhalt sind keine Regieanweisung (altes Projekt: „[1]“ und „[a, b]“ bleiben).
+    # Square brackets with content are not a stage direction (old project: "[1]" and "[a, b]" stay).
     ("de", "Das Intervall [a, b] ist abgeschlossen.", "Das Intervall [a, b] ist abgeschlossen."),
     ("de", "Siehe [1] dazu.", "Siehe [1] dazu."),
     ("de", "Die Liste [1, 2, 3] hat drei Elemente.", "Die Liste [1, 2, 3] hat drei Elemente."),
-    # Hervorgehobene Wörter, die zufällig auch Regieanweisungen sein könnten, sind Inhalt.
+    # Emphasized words that could also happen to be stage directions are content.
     ("de", "Mach eine *Pause* jetzt.", "Mach eine Pause jetzt."),
     ("de", "Gönn dir eine *Pause*.", "Gönn dir eine Pause."),
     ("de", "*Lachen* ist gesund.", "Lachen ist gesund."),
     ("en", "Just *smile* and wave.", "Just smile and wave."),
     ("en", "Let's *beat* the record.", "Let's beat the record."),
-    # Multiplikation ist keine Hervorhebung: aus „n*m“ darf nicht „nm“ werden.
+    # Multiplication is not emphasis: "n*m" must not become "nm".
     ("de", "n+1 und n-1 und n*m.", "n+1 und n-1 und n mal m."),
     ("de", "Die Fläche ist a*b.", "Die Fläche ist a mal b."),
     ("en", "The complexity is O(n*m) here.", "The complexity is O(n times m) here."),
@@ -133,23 +133,23 @@ def test_content_is_kept(lang, raw, expected):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# speakable(): Regieanweisungen
+# speakable(): stage directions
 # ---------------------------------------------------------------------------------------------------------------
 
 STAGE = [
-    ("de", "Na ja [seufzt] gut.", "Na ja gut."),                  # altes Projekt (StageFilter)
-    ("de", "[froh] Das freut mich!", "Das freut mich!"),          # altes Projekt
-    ("en", "[excited] That's great!", "That's great!"),           # Audio-Tags im Stil von ElevenLabs
+    ("de", "Na ja [seufzt] gut.", "Na ja gut."),                  # old project (StageFilter)
+    ("de", "[froh] Das freut mich!", "Das freut mich!"),          # old project
+    ("en", "[excited] That's great!", "That's great!"),           # audio tags in the style of ElevenLabs
     ("en", "[clears throat] Well then.", "Well then."),
-    ("de", "_flüstert_ Psst, leise.", "Psst, leise."),           # Unterstriche statt Sternchen
+    ("de", "_flüstert_ Psst, leise.", "Psst, leise."),           # underscores instead of asterisks
     ("de", "Na gut. _seufzt_ Dann eben.", "Na gut. Dann eben."),
     ("de", "Na gut. *seufzt* Dann eben.", "Na gut. Dann eben."),
     ("de", "Na gut *seufzt* dann eben.", "Na gut dann eben."),
     ("de", "Das ist witzig *lacht*.", "Das ist witzig."),
-    ("en", "*Pause* Then we go.", "Then we go."),                # allein stehend: Regie
+    ("en", "*Pause* Then we go.", "Then we go."),                # standing alone: stage direction
     ("en", "Okay. *sigh* Fine.", "Okay. Fine."),
     ("de", "(Pause) Weiter.", "Weiter."),
-    ("de", "- [ ] offen", "offen"),                               # Kontrollkästchen
+    ("de", "- [ ] offen", "offen"),                               # checkbox
     ("en", "Note (see below) applies.", "Note (see below) applies."),
 ]
 
@@ -160,24 +160,24 @@ def test_stage_directions(lang, raw, expected):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# speakable(): Code, Adressen, Markdown
+# speakable(): code, addresses, Markdown
 # ---------------------------------------------------------------------------------------------------------------
 
 CODE_AND_ADDRESSES = [
-    # Zuweisungen in Code: kein Unterstrich und kein „=“ für die Stimme
+    # Assignments in code: no underscore and no "=" for the voice
     ("de", "Setze `NODE_ENV=production` vorher.", "Setze NODE ENV gleich production vorher."),
     ("en", "Set `DEBUG=1` first.", "Set DEBUG equals 1 first."),
-    ("de", "Mit `--model=opus` starten.", "Mit model opus starten."),        # Schalter bleiben, wie sie waren
+    ("de", "Mit `--model=opus` starten.", "Mit model opus starten."),        # flags stay as they were
     ("de", "Die Variable `$MY_VAR` ist leer.", "Die Variable $MY VAR ist leer."),
-    # Namensräume
+    # Namespaces
     ("de", "Rufe `Vec::new()` auf.", "Rufe Vec new auf."),
     ("en", "Use `std::vector` here.", "Use std vector here."),
-    # Rechner mit Port ohne http://
+    # Hosts with a port, without http://
     ("de", "Starte auf `localhost:3000`.", "Starte auf localhost Port 3000."),
     ("de", "Öffne localhost:5173 im Browser.", "Öffne localhost Port 5173 im Browser."),
     ("en", "The API runs on 127.0.0.1:8000 now.", "The API runs on 127 dot 0 dot 0 dot 1 port 8000 now."),
-    ("de", "Treffen um 14:30 Uhr.", "Treffen um 14:30 Uhr."),                  # Uhrzeit ist kein Port
-    # Pfade, Dateien, Bezeichner
+    ("de", "Treffen um 14:30 Uhr.", "Treffen um 14:30 Uhr."),                  # a time of day is not a port
+    # Paths, files, identifiers
     ("de", "Die Datei `.github/workflows/ci.yml` startet CI.", "Die Datei ci Punkt yml startet CI."),
     ("de", "Lies `~/.zshrc` und `/etc/hosts`.", "Lies Punkt zshrc und hosts."),
     ("de", "`CLAUDE.md` und `claude.md`", "CLAUDE und claude Punkt md"),
@@ -185,37 +185,37 @@ CODE_AND_ADDRESSES = [
     ("de", "Die Klasse `UserService` hat `getById()`.", "Die Klasse User Service hat get By Id."),
     ("en", "Use `npx create-react-app my-app`.", "Use npx create react app my app."),
     ("de", "Die Datei __init__.py fehlt.", "Die Datei init Punkt py fehlt."),
-    ("en", "I changed `src/app.py` and **README.md**.", "I changed app dot py and README."),  # altes Projekt
-    ("en", "See package.json and config.yaml.", "See package dot json and config dot yaml."),  # altes Projekt
-    # Links und Adressen
+    ("en", "I changed `src/app.py` and **README.md**.", "I changed app dot py and README."),  # old project
+    ("en", "See package.json and config.yaml.", "See package dot json and config dot yaml."),  # old project
+    # Links and addresses
     ("de", "Klick [hier](https://x.de/a_(b)) jetzt.", "Klick hier jetzt."),
     ("de", "Siehe <https://docs.anthropic.com/de/docs> dazu.", "Siehe docs Punkt anthropic Punkt com dazu."),
     ("de", "Mehr auf https://example.com/path?a=1&b=2 lesen.", "Mehr auf example Punkt com lesen."),
     ("en", "Email me at john.doe@gmail.com today.", "Email me at john dot doe at gmail dot com today."),
-    ("de", "[Link](https://example.com)", "Link"),                              # altes Projekt
-    # Markdown über mehrere Zeilen
-    ("de", "**Wichtig:** bitte *sofort* `anrufen`", "Wichtig: bitte sofort anrufen"),  # altes Projekt
-    ("de", "# Titel\nText", "Titel. Text"),                                     # altes Projekt
-    ("de", "* Äpfel\n* Birnen", "Äpfel. Birnen"),                               # altes Projekt
+    ("de", "[Link](https://example.com)", "Link"),                              # old project
+    # Markdown across several lines
+    ("de", "**Wichtig:** bitte *sofort* `anrufen`", "Wichtig: bitte sofort anrufen"),  # old project
+    ("de", "# Titel\nText", "Titel. Text"),                                     # old project
+    ("de", "* Äpfel\n* Birnen", "Äpfel. Birnen"),                               # old project
     ("de", "1. Erstens\n   - Unterpunkt\n2. Zweitens", "Erstens. Unterpunkt. Zweitens"),
     ("de", "> **Hinweis:** Das ist wichtig.\n> Zweite Zeile.", "Hinweis: Das ist wichtig. Zweite Zeile."),
     ("de", "Setext Titel\n============\nText", "Setext Titel. Text"),
     ("de", "| Name | Wert |\n| --- | --- |\n| a | 1 |", ""),
-    ("de", "| Name | Wert", ""),                                                # Tabellenzeile ohne Randstrich
+    ("de", "| Name | Wert", ""),                                                # table row without outer bars
     ("de", "<details>\n<summary>Mehr</summary>\n\nVersteckter Text\n</details>", "Mehr. Versteckter Text"),
     ("de", "<script>alert(1)</script>Sichtbar", "Sichtbar"),
     ("en", "Use <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.", "Use Ctrl+C to copy."),
     ("de", "### Schritt 2: Konfigurieren ###", "Schritt 2: Konfigurieren"),
-    ("en", "1. Run the tests", "Run the tests"),                                # altes Projekt
-    # Symbole und Emojis
-    ("en", "Build -> deploy", "Build to deploy"),                               # altes Projekt
+    ("en", "1. Run the tests", "Run the tests"),                                # old project
+    # Symbols and emojis
+    ("en", "Build -> deploy", "Build to deploy"),                               # old project
     ("de", "Das war's – fürs Erste – danke!", "Das war's, fürs Erste, danke!"),
     ("de", "Das ist 10 - 3 = 7.", "Das ist 10 - 3 gleich 7."),
     ("de", "⚠️ Achtung: Das löscht alles.", "Achtung: Das löscht alles."),
     ("de", "Deutschland 🇩🇪 gewinnt, Daumen 👍🏽 hoch, Familie 👨‍👩‍👧 da.", "Deutschland gewinnt, Daumen hoch, Familie da."),
-    ("de", "Hallo 🙂 Welt 🎉", "Hallo Welt"),                                    # altes Projekt
+    ("de", "Hallo 🙂 Welt 🎉", "Hallo Welt"),                                    # old project
     ("de", "Text :-( traurig, um 10:30 wieder froh :)", "Text traurig, um 10:30 wieder froh"),
-    ("de", "  viel   Platz  ", "viel Platz"),                                   # altes Projekt
+    ("de", "  viel   Platz  ", "viel Platz"),                                   # old project
 ]
 
 
@@ -238,11 +238,11 @@ def test_language_dependent(raw, de, en):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# speakable(): Zahlen, Daten, Einheiten, Abkürzungen bleiben für die Normalisierung stehen
+# speakable(): numbers, dates, units, abbreviations stay for the normalization
 # ---------------------------------------------------------------------------------------------------------------
 
 UNTOUCHED = [
-    "17 % von 3.000 € sind 510 €.",                                 # altes Projekt (Satzzerlegung)
+    "17 % von 3.000 € sind 510 €.",                                 # old project (sentence splitting)
     "Der Termin ist am 14. November um 18 Uhr.",
     "Sie wurde am 14.11.2026 geboren und kam auf den 3. Platz.",
     "Das geht z. B. so und kostet ca. 5 Euro.",
@@ -272,7 +272,7 @@ def test_numbers_and_abbreviations_untouched(text):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Eigenschaften
+# Properties
 # ---------------------------------------------------------------------------------------------------------------
 
 ALL_CASES = ([(lang, raw) for lang, raw, _ in KEEP_CONTENT + STAGE + CODE_AND_ADDRESSES]
@@ -280,21 +280,21 @@ ALL_CASES = ([(lang, raw) for lang, raw, _ in KEEP_CONTENT + STAGE + CODE_AND_AD
 
 
 def test_no_markdown_or_code_characters_reach_the_voice():
-    """Backticks, Sternchen, Unterstriche, senkrechte Striche und Rauten bleiben nie übrig."""
+    """Backticks, asterisks, underscores, vertical bars and hash signs are never left over."""
     for lang, raw in ALL_CASES:
         out = speakable(raw, lang)
         assert not re.search(r"[`*_|]|~~|\]\(|#", out), (raw, out)
 
 
 def test_idempotent():
-    """Ein zweiter Durchgang ändert nichts mehr."""
+    """A second pass changes nothing more."""
     for lang, raw in ALL_CASES:
         once = speakable(raw, lang)
         assert speakable(once, lang) == once, (raw, once)
 
 
 def test_long_messy_sentence_is_fast():
-    """Ein Satz an der Längengrenze des Zerlegers (220 Zeichen) mit allem, was teuer sein könnte."""
+    """A sentence at the chunker's length limit (220 characters) with everything that could be expensive."""
     s = ("**Wichtig:** `NODE_ENV=production` in `~/.config/app/settings.json` setzen, dann *Pause* machen; |V| "
          "und [a, b] prüfen, https://github.com/x/y öffnen, n*m ≈ 5 × 3 → grün ✅ (lacht) _seufzt_ [froh] ~~alt~~")
     assert len(s) >= 200
@@ -302,7 +302,7 @@ def test_long_messy_sentence_is_fast():
     t = time.perf_counter()
     for _ in range(1000):
         speakable(s, "de")
-    assert time.perf_counter() - t < 1.5  # großzügig: die Maschine ist geteilt
+    assert time.perf_counter() - t < 1.5  # generous: the machine is shared
 
 
 @pytest.mark.parametrize("raw", ["*" * 400, "**a " * 100, "__a " * 100, "~~a " * 100, "[" * 400, "(" * 400 + "lacht",

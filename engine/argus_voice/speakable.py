@@ -1,19 +1,19 @@
-"""Antworttext sprechbar machen: Codeblöcke im Strom entfernen, Markdown und Symbole für die Stimme glätten.
+"""Make reply text speakable: remove code blocks from the stream, smooth Markdown and symbols for the voice.
 
-Claude antwortet in Markdown. Vorgelesen wird davon nur, was ein Mensch auch laut sagen würde:
+Claude replies in Markdown. Only the part a person would also say out loud is read aloud:
 
-- ``CodeFenceFilter`` sitzt direkt am Strom der Antwort-Deltas, noch vor dem Satz-Zerleger. Er schneidet umzäunte
-  Codeblöcke (drei Backticks oder drei Tilden) heraus, auch wenn ein Zaun über mehrere Deltas verteilt ankommt. Text
-  außerhalb geht sofort weiter; zurückgehalten werden nur Backticks oder Tilden am Ende eines Deltas, solange offen
-  ist, ob daraus ein Zaun wird.
-- ``speakable()`` glättet einen einzelnen Satz: Markdown-Zeichen, Tabellenzeilen, HTML, Emojis und Regieanweisungen
-  fallen weg. Links, Pfade, Dateinamen, Bezeichner und Schalter werden so umgeschrieben, wie man sie vorliest
-  (``app.py`` → „app Punkt py“, ``getUserName`` → „get User Name“, ``--force`` → „force“). Zeichen, die eine Stimme
-  nicht lesen kann (``->``, ``&``, ``≈``, ``×``), werden zu Wörtern in der Sprache des Satzes.
+- ``CodeFenceFilter`` sits directly on the stream of reply deltas, before the sentence chunker. It cuts out fenced
+  code blocks (three backticks or three tildes), even when a fence arrives spread over several deltas. Text outside
+  passes on at once; only backticks or tildes at the end of a delta are held back, as long as it is unclear whether
+  they become a fence.
+- ``speakable()`` smooths a single sentence: Markdown characters, table rows, HTML, emojis and stage directions are
+  dropped. Links, paths, file names, identifiers and flags are rewritten the way one reads them aloud
+  (``app.py`` → "app Punkt py", ``getUserName`` → "get User Name", ``--force`` → "force"). Characters a voice
+  cannot read (``->``, ``&``, ``≈``, ``×``) become words in the language of the sentence.
 
-Zahlen, Daten und Einheiten bleiben stehen; die schreibt die Normalisierung danach aus. Beides läuft für jedes Delta
-und jeden Satz, darum nur vorkompilierte Muster ohne verschachtelte Wiederholungen und schnelle Wege für den
-häufigen Fall (kein Code, kein Markdown).
+Numbers, dates and units stay as they are; the normalization spells them out afterwards. Both run for every delta
+and every sentence, hence only precompiled patterns without nested quantifiers and fast paths for the common case
+(no code, no Markdown).
 """
 from __future__ import annotations
 
@@ -24,22 +24,22 @@ __all__ = ["CodeFenceFilter", "speakable"]
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Codeblöcke im Strom
+# Code blocks in the stream
 # ---------------------------------------------------------------------------------------------------------------
 
 class CodeFenceFilter:
-    """Entfernt umzäunte Codeblöcke aus dem Strom der Antwort-Deltas.
+    """Removes fenced code blocks from the stream of reply deltas.
 
-    Ein Zaun ist eine Folge von mindestens drei Backticks (überall, auch mitten in der Zeile, wie Modelle sie
-    manchmal schreiben: ``A ```x``` B``) oder mindestens drei Tilden (nur am Zeilenanfang, sonst sind es Tilden im
-    Text). Ein Block endet an einer Folge desselben Zeichens, die mindestens so lang ist wie die öffnende (wie in
-    CommonMark: ein Block mit vier Backticks darf drei enthalten), bei Tilden wieder nur am Zeilenanfang. Für einen
-    entfernten Block kommt nichts heraus, kein Platzhalter. Ein Block, der nie geschlossen wird, bleibt bis zum Ende
-    der Antwort stumm.
+    A fence is a run of at least three backticks (anywhere, even in the middle of a line, as models sometimes
+    write them: ``A ```x``` B``) or at least three tildes (only at the start of a line, otherwise they are tildes in
+    the text). A block ends at a run of the same character that is at least as long as the opening one (as in
+    CommonMark: a block with four backticks may contain three), for tildes again only at the start of a line. A
+    removed block yields nothing, no placeholder. A block that is never closed stays silent until the end of the
+    reply.
 
-    ``feed()`` gibt zurück, was sicher außerhalb von Code liegt. ``flush()`` am Ende der Antwort gibt den
-    zurückgehaltenen Rest aus und macht den Filter frei für die nächste Antwort. ``removed_blocks`` zählt die
-    entfernten Blöcke (über alle Antworten, bis ``reset()``), ``in_block`` sagt, ob gerade ein Block läuft.
+    ``feed()`` returns what is certainly outside of code. ``flush()`` at the end of the reply returns the held-back
+    rest and frees the filter for the next reply. ``removed_blocks`` counts the removed blocks (across all replies,
+    until ``reset()``), ``in_block`` tells whether a block is open right now.
     """
 
     def __init__(self) -> None:
@@ -47,32 +47,32 @@ class CodeFenceFilter:
         self._clear()
 
     def _clear(self) -> None:
-        self._inside = False             # gerade in einem Codeblock
-        self._fence_char = ""            # Zeichen des offenen Zauns
-        self._fence_len = 0              # Länge des öffnenden Zauns
-        self._run_char = ""              # laufende Folge von ` oder ~, noch nicht entschieden
+        self._inside = False             # currently inside a code block
+        self._fence_char = ""            # character of the open fence
+        self._fence_len = 0              # length of the opening fence
+        self._run_char = ""              # current run of ` or ~, not yet decided
         self._run_len = 0
-        self._run_at_line_start = False  # die laufende Folge steht am Zeilenanfang (für Tilden-Zäune)
-        self._line_blank = True          # seit dem letzten Zeilenumbruch nur Leerraum
+        self._run_at_line_start = False  # the current run is at the start of a line (for tilde fences)
+        self._line_blank = True          # only whitespace since the last line break
 
     def reset(self) -> None:
-        """Alles vergessen, auch den Zähler."""
+        """Forget everything, including the counter."""
         self.removed_blocks = 0
         self._clear()
 
     @property
     def in_block(self) -> bool:
-        """Läuft gerade ein Codeblock (oder steht ein öffnender Zaun schon fest)?"""
+        """Is a code block open right now (or is an opening fence already certain)?"""
         if self._inside:
             return True
         return self._run_len >= 3 and (self._run_char == "`" or self._run_at_line_start)
 
     def feed(self, delta: str) -> str:
-        """Nimmt ein Delta an und gibt den Text außerhalb von Codeblöcken zurück, der jetzt feststeht."""
+        """Takes a delta and returns the text outside of code blocks that is now certain."""
         if not delta:
             return ""
         if not self._run_len:
-            # Schneller Weg für den häufigen Fall: nichts im Delta kann einen Zaun beginnen oder beenden.
+            # Fast path for the common case: nothing in the delta can open or close a fence.
             if self._inside:
                 if self._fence_char not in delta:
                     self._track_line(delta)
@@ -106,16 +106,16 @@ class CodeFenceFilter:
         return "".join(out)
 
     def flush(self) -> str:
-        """Ende der Antwort: gibt zurückgehaltene Zeichen aus; ein offener Block bleibt verworfen."""
+        """End of the reply: returns held-back characters; an open block stays discarded."""
         out: list[str] = []
         if self._run_len:
             self._end_run(out)
         if self._inside:
-            self.removed_blocks += 1  # nie geschlossen, sein Inhalt ist trotzdem weg
+            self.removed_blocks += 1  # never closed, its content is gone all the same
         self._clear()
         return "".join(out)
 
-    # -- intern ---------------------------------------------------------------------------------------------
+    # -- internal -------------------------------------------------------------------------------------------
 
     def _track_line(self, text: str) -> None:
         nl = text.rfind("\n")
@@ -130,7 +130,7 @@ class CodeFenceFilter:
         self._run_at_line_start = self._line_blank
 
     def _end_run(self, out: list[str]) -> None:
-        """Eine Folge von ` oder ~ ist zu Ende: Zaun auf, Zaun zu oder gewöhnlicher Text."""
+        """A run of ` or ~ has ended: fence opens, fence closes, or ordinary text."""
         char, n = self._run_char, self._run_len
         self._run_char, self._run_len = "", 0
         if self._inside:
@@ -149,7 +149,7 @@ class CodeFenceFilter:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Wörter je Sprache
+# Words per language
 # ---------------------------------------------------------------------------------------------------------------
 
 _WORDS: dict[str, dict[str, str]] = {
@@ -166,8 +166,8 @@ _WORDS: dict[str, dict[str, str]] = {
     },
 }
 
-# Dateiendungen, an denen ein Wort mit Punkt als Dateiname erkannt wird (klein geschrieben verglichen). Einbuchstabige
-# (c, h, m) zählen nur bei mindestens zwei Zeichen davor, sonst wären „z.H.“ oder „d.h.“ Dateien.
+# File extensions by which a word with a dot is recognized as a file name (compared in lower case). Single-letter
+# ones (c, h, m) only count with at least two characters before them, otherwise "z.H." or "d.h." would be files.
 _FILE_EXT = frozenset("""
 py pyi pyc ipynb js mjs cjs jsx ts tsx mts json jsonl json5 md mdx markdown rst adoc txt yaml yml toml ini cfg conf
 env lock log csv tsv xml html htm css scss sass less svg png jpg jpeg gif webp ico heic pdf wav mp3 mp4 m4a flac ogg
@@ -177,21 +177,21 @@ jar so dylib dll exe bin wasm onnx gguf safetensors pt pth ckpt npz npy pkl parq
 docx xlsx pptx odt srt vtt ttf otf woff woff2
 """.split())
 
-# Bei Dokumenten mit Großbuchstaben-Namen sagt man nur den Namen: README.md → „README“.
+# For documents with upper-case names only the name is said: README.md → "README".
 _DOC_EXT = frozenset({"md", "markdown", "txt", "rst", "adoc"})
 
-# Bekannte Punkt-Dateien im Fließtext (in Code und Pfaden gilt jede).
+# Known dot files in prose (in code and paths any dot file counts).
 _DOTFILES = ("env|gitignore|gitattributes|gitmodules|bashrc|zshrc|zprofile|profile|npmrc|nvmrc|editorconfig|"
              "prettierrc|eslintrc|dockerignore|venv|github|vscode|claude|git|ssh|DS_Store")
 
-# Endungen von Domains ohne http:// („github.com“). Nur klein geschrieben, damit „Ende.So“ (Tippfehler) keine Domain
-# wird; keine Endung, die auch Dateiendung ist (md, py, sh, app …), darüber entscheidet die Datei-Regel.
+# Top-level domains of domains without http:// ("github.com"). Lower case only, so that "Ende.So" (a typo) does not
+# become a domain; none that is also a file extension (md, py, sh, app …), the file rule decides those.
 _TLD = ("com|org|net|de|io|ai|dev|co|uk|eu|at|ch|fr|nl|it|es|se|dk|fi|pl|cz|be|lu|li|gov|edu|info|biz|me|tv|us|ca|"
         "au|jp|cn|ru|br|gg|ly|cloud|tech|online|site|xyz|page|blog|news|shop|wiki|berlin|hamburg|koeln")
 
-# Regieanweisungen, wie Modelle sie in Sprechtexte schreiben: (lacht), *seufzt*, [sighs], <laughs>. Verbformen sind
-# immer Regie. Wörter, die auch gewöhnlicher Inhalt sind („Mach eine *Pause*“, „Just *smile*“, „*Lachen* ist
-# gesund“), gelten in Sternchen nur, wenn sie allein zwischen zwei Sätzen stehen (``_STAGE_ALONE``).
+# Stage directions as models write them into spoken text: (lacht), *seufzt*, [sighs], <laughs>. Verb forms are
+# always stage directions. Words that are also ordinary content ("Mach eine *Pause*", "Just *smile*", "*Lachen* ist
+# gesund") only count inside asterisks when they stand alone between two sentences (``_STAGE_ALONE``).
 _STAGE_VERB = (
     r"(?:lacht|lachend|seufzt|seufzend|kichert|kichernd|grinst|grinsend|lächelt|lächelnd|"
     r"schmunzelt|schmunzelnd|räuspert|hustet|flüstert|flüsternd|nickt|nickend|zwinkert|zwinkernd|gähnt|atmet|"
@@ -201,13 +201,13 @@ _STAGE_VERB = (
     r"yawns|sniffs|pauses|inhales|exhales|breathes|groans|claps|hesitates)"
 )
 _STAGE_NOUN = r"(?:lachen|seufzer|pause|laugh|laughter|chuckle|sigh|smile|grin|beat|cheers)"
-# Wortende ohne \b: in „_seufzt_“ ist der Unterstrich ein Wortzeichen, \b griffe dort nicht.
+# Word end without \b: in "_seufzt_" the underscore is a word character, \b would not match there.
 _STAGE_WORD = rf"(?:{_STAGE_VERB}|{_STAGE_NOUN})(?![^\W_])"
 
 
 def _stage_body(word: str) -> str:
-    """Bis zu zwei Wörter davor, drei danach: „(leise lachend)“, „(clears throat)“, „(atmet tief durch)“. Ohne
-    Ziffern, damit „(Pause bis 14 Uhr)“ als Inhalt stehen bleibt."""
+    """Up to two words before, three after: "(leise lachend)", "(clears throat)", "(atmet tief durch)". Without
+    digits, so that "(Pause bis 14 Uhr)" stays as content."""
     return rf"(?:[^\W\d_]+\s+){{0,2}}{word}(?![^\W_])(?:\s+[^\W\d_]+){{0,3}}"
 
 
@@ -216,7 +216,7 @@ _STAGE_VERB_BODY = _stage_body(_STAGE_VERB)
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Muster
+# Patterns
 # ---------------------------------------------------------------------------------------------------------------
 
 # HTML
@@ -232,21 +232,21 @@ _TAG = re.compile(
     r"article|header|footer|nav|main|aside|figure|figcaption|dl|dt|dd|caption|a|abbr|b|bdi|bdo|big|cite|code|del|dfn|"
     r"em|font|i|img|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var|wbr|nobr|center|label)\b[^<>]*>",
     re.I)
-# Nur Entitäten mit Semikolon: html.unescape allein machte aus „Cut&paste“ ein „Cut¶ste“.
+# Only entities with a semicolon: html.unescape alone would turn "Cut&paste" into "Cut¶ste".
 _ENTITY = re.compile(r"&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
 
-# Zeilen
-_HR = re.compile(r"(?:[-*_]\s*){3,}|=+")                                   # ganze Zeile: Trennlinie, Setext-Strich
-_TABLE_SEP = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?")           # ganze Zeile: |---|:--:|
-# Spaltenstrich einer Tabelle: frei stehend, auf beiden Seiten Leerraum oder Zeilenrand („| a | b |“). Beträge
-# („|V| − 1“) und „a || b“ haben keinen.
+# Lines
+_HR = re.compile(r"(?:[-*_]\s*){3,}|=+")                                   # whole line: divider, setext underline
+_TABLE_SEP = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?")           # whole line: |---|:--:|
+# Column bar of a table: free-standing, with whitespace or the line edge on both sides ("| a | b |"). Absolute
+# values ("|V| − 1") and "a || b" do not have that.
 _CELL_PIPE = re.compile(r"(?<!\S)\|(?!\S)")
 _HEADING = re.compile(r"#{1,6}(?:\s+|$)")
 _HEADING_TAIL = re.compile(r"\s+#+$")
 _QUOTE = re.compile(r"(?:>\s?)+")
 _BULLET = re.compile(r"(?:[-*+•▪◦‣●○■□►▸–→➜➔➡⇒]|->|=>|\d{1,3}[.)]|[a-z]\))\s+")
-_BOLD_LINE = re.compile(r"(\*\*|__)[^*_\n]+\1:?")                          # ganze Zeile fett: wie eine Überschrift
-# Ganze Zeile: nur ein Listenzeichen. „17.“ allein bleibt: Das ist eine Antwort („Wie viel ist 8 plus 9?“).
+_BOLD_LINE = re.compile(r"(\*\*|__)[^*_\n]+\1:?")                          # whole line bold: like a heading
+# Whole line: only a list marker. "17." alone stays: that is an answer ("Wie viel ist 8 plus 9?").
 _ORPHAN_MARKER = re.compile(r"[-*+•]|\d{1,3}\)")
 _MONTH_AFTER = re.compile(
     r"\d{1,2}\.\s+(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|"
@@ -260,7 +260,7 @@ _IMAGE = re.compile(r"!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)")
 _LINK = re.compile(r"\[([^\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))*\)")
 _REF_LINK = re.compile(r"\[([^\]\n]+)\]\[[^\]\n]*\]")
 
-# Adressen, Pfade, Dateien
+# Addresses, paths, files
 _URL = re.compile(r"\b(?:(?:https?|ftp|file|ssh|git)://|www\.)[^\s<>\"'`]+", re.I)
 _EMAIL = re.compile(r"(?<![\w.+-])([\w.+-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 _DOMAIN = re.compile(
@@ -269,18 +269,18 @@ _PATH = re.compile(
     r"(?<![\w.~/\\-])(?:"
     r"(?:~|\.{1,2})?/[\w.@+-]+(?:/[\w.@+-]+)*/?"                # /abs, ~/x, ./x, ../x, /model
     r"|[A-Za-z]:\\[\w.@+-]+(?:\\[\w.@+-]+)*\\?"                 # C:\Users\x
-    r"|[\w.@+-]+(?:[/\\][\w.@+-]+)+[/\\]?"                      # src/app.py (nur mit Dateiendung, s. _path_sub)
+    r"|[\w.@+-]+(?:[/\\][\w.@+-]+)+[/\\]?"                      # src/app.py (only with a file extension, see _path_sub)
     r")")
 _FILE = re.compile(r"(?<![\w./@\\-])\.?[A-Za-z0-9_][\w-]*(?:\.[\w-]+)+(?![\w-]|\.[\w-])")
 _DOTFILE = re.compile(rf"(?<![\w./@\\-])\.(?:{_DOTFILES})(?:\.[\w-]+)*(?![\w-])")
-# Rechner mit Port ohne http:// („localhost:3000“, „127.0.0.1:8000“); Domains mit Port erkennt schon _DOMAIN.
+# Host with a port, without http:// ("localhost:3000", "127.0.0.1:8000"); _DOMAIN already finds domains with a port.
 _HOST_PORT = re.compile(r"(?<![\w.:/@-])(?:localhost|\d{1,3}(?:\.\d{1,3}){3}):\d{2,5}(?![\w:]|\.\w)")
 _CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\(\)")
-# Aufruf einer Kette: console.log(…) ist keine Datei „console Punkt log“, sondern „console log“.
+# Call on a chain: console.log(…) is not a file "console Punkt log" but "console log".
 _CHAIN_CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)(?=\()")
 _PROSE_FLAG = re.compile(r"(?<!\S)--([A-Za-z][\w-]*)")
 
-# Bezeichner
+# Identifiers
 _SEP_INNER = re.compile(r"(?<=[^\W_])[_-]+(?=[^\W_])")
 _CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[0-9])(?=[A-Z][a-z])")
 _SHOUT = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -290,20 +290,20 @@ _CODE_BRACKETS = re.compile(r"[()\[\]{}]")
 _CODE_CHAIN = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 _CODE_IDENT = re.compile(r"[A-Za-z_][\w-]*")
 
-# Markdown im Satz
+# Markdown within the sentence
 _STAGE = re.compile(
     rf"\(\s*{_STAGE_BODY}\s*\)|(?<![\w*])\*\s*{_STAGE_VERB_BODY}\s*\*(?![\w*])|(?<!\w)_{_STAGE_VERB_BODY}_(?!\w)",
     re.I)
-# Allein stehend: am Anfang oder nach einem Satzende, danach Satzende, Satzzeichen oder ein großgeschriebener Anfang
-# („*Pause* Weiter.“). Ohne re.I, sonst wäre auch der Kleinbuchstabe in „*Lachen* ist gesund“ ein Großbuchstabe.
+# Standing alone: at the start or after a sentence end, followed by a sentence end, punctuation or a capitalized
+# start ("*Pause* Weiter."). No re.I, or the lower-case letter in "*Lachen* ist gesund" would also count as a capital.
 _STAGE_ALONE = re.compile(
     rf"(?:^\s*|(?<=[.!?…]\s))[*_]\s*(?i:{_STAGE_BODY})\s*[*_](?=\s*$|\s*[.!?…,;:]|\s+[A-ZÄÖÜ])")
-# Regie, Audio-Tags und Kontrollkästchen in eckigen Klammern: nur Buchstaben ([seufzt], [clears throat], [excited],
-# [ ], [x]). Mit Ziffern oder Satzzeichen ist es Inhalt und bleibt stehen: [1], [a, b], [1, 2, 3].
+# Stage directions, audio tags and checkboxes in square brackets: letters only ([seufzt], [clears throat], [excited],
+# [ ], [x]). With digits or punctuation it is content and stays: [1], [a, b], [1, 2, 3].
 _BRACKETS = re.compile(r"(?<![\w\]])\[(?:[^\W\d_]|[\s'’-]){0,40}\]")
 _ESCAPE = re.compile(r"\\(?=[^\w\s])")
-# Malzeichen, keine Hervorhebung: zwischen Ziffern („3 * 4“) und ohne Leerraum zwischen zwei Zeichen („n*m“,
-# „(a+b)*c“). Frei stehend zwischen zwei Wörtern („a * b“) nur im Fließtext; in Code ist „SELECT * FROM“ kein Mal.
+# Multiplication sign, not emphasis: between digits ("3 * 4") and without whitespace between two characters ("n*m",
+# "(a+b)*c"). Free-standing between two words ("a * b") only in prose; in code "SELECT * FROM" is not a multiplication.
 _MULT = re.compile(r"(?<=\d)\s*\*\s*(?=\d)|(?<=[^\W_]|\))\*(?=[^\W_]|\()")
 _MULT_SPACED = re.compile(r"(?<=[^\W_]|\))\s\*\s(?=[^\W_]|\()")
 _SCOPE = re.compile(r"(?<=\w)::(?=\w)")                                     # Vec::new, std::vector
@@ -316,7 +316,7 @@ _SHARP = re.compile(r"\b([CFcf])#")
 _CPP = re.compile(r"\b([Cc])\+\+")
 _HASH_NUM = re.compile(r"#(?=\d)")
 
-# Zeichen, die eine Stimme nicht lesen kann
+# Characters a voice cannot read
 _SYMBOL = re.compile(r"-{1,2}>|={1,2}>|===?|!==?|&&|\|\||>=|<=|[→⇒⟶⟹➔➜➡&≈≠≤≥±×]")
 _SYMBOL_KEY = {
     "->": "to", "-->": "to", "=>": "to", "==>": "to", "→": "to", "⇒": "to", "⟶": "to", "⟹": "to", "➔": "to",
@@ -329,33 +329,33 @@ _EQUALS = re.compile(r"(?<=\s)=(?=\s)")
 _LESS = re.compile(r"(?<=\s)<(?=\s)")
 _GREATER = re.compile(r"(?<=\s)>(?=\s)")
 _DASH = re.compile(r"(?<!\d)\s+(?:--|[-–—])\s+(?!\d)|(?<=[^\W\d_])—(?=[^\W\d_])")
-# Betrag oder Mächtigkeit: „|V|“, „|x - y|“ → der Inhalt ohne Striche. Nicht „Home|About“ (Wort davor) und nicht
-# „|a|b|“ (Wort danach); diese Striche werden wie jeder übrige zu Kommas.
+# Absolute value or cardinality: "|V|", "|x - y|" → the content without bars. Not "Home|About" (word before) and not
+# "|a|b|" (word after); those bars become commas like every other one.
 _ABS = re.compile(r"(?<![^\s(\[{])\|([^\s|](?:[^|\n]{0,38}[^\s|])?)\|(?![^\W_²³])")
 _PIPE = re.compile(r"\s*\|\s*")
 _SEPARATOR = re.compile(r"\s*[•·]\s*")
 _SMILEY = re.compile(r"(?<!\S)[:;]-?[()DPp](?=\s|$|[.,!?])")
 _EMOJI = re.compile(
     "["
-    "\U0001F000-\U0001FAFF"     # Mahjong bis Symbole & Piktogramme Erw.-A, mit Flaggen-Buchstaben und Hauttönen
+    "\U0001F000-\U0001FAFF"     # Mahjong through Symbols and Pictographs Extended-A, with flag letters and skin tones
     "\U0001FB00-\U0001FBFF"     # Legacy Computing
-    "\u2190-\u21FF"             # Pfeile (die sprechbaren sind vorher zu Wörtern geworden)
-    "\u2300-\u23FF"             # Technisches (⌘ ⏳ ⏰)
-    "\u2460-\u24FF"             # umrandete Ziffern und Buchstaben
-    "\u2500-\u25FF"             # Rahmen, Blöcke, geometrische Formen (■ ● ▶)
-    "\u2600-\u27BF"             # Symbole und Dingbats (☀ ✓ ✨ ❤ ❌)
-    "\u27F0-\u27FF\u2900-\u297F\u2B00-\u2BFF"  # weitere Pfeile und Symbole (⭐ ⬆)
+    "\u2190-\u21FF"             # arrows (the speakable ones have already become words)
+    "\u2300-\u23FF"             # technical symbols (⌘ ⏳ ⏰)
+    "\u2460-\u24FF"             # enclosed digits and letters
+    "\u2500-\u25FF"             # box drawing, blocks, geometric shapes (■ ● ▶)
+    "\u2600-\u27BF"             # symbols and dingbats (☀ ✓ ✨ ❤ ❌)
+    "\u27F0-\u27FF\u2900-\u297F\u2B00-\u2BFF"  # more arrows and symbols (⭐ ⬆)
     "\u3030\u303D\u3297\u3299"
     "\u00A9\u00AE\u2122\u2139"  # © ® ™ ℹ
-    "\uFE0E\uFE0F\u200D\u20E3"  # Varianten-Wähler, Verbinder, Tastenkappe
-    "\U000E0020-\U000E007F"     # Tag-Zeichen (Regionalflaggen)
+    "\uFE0E\uFE0F\u200D\u20E3"  # variation selectors, joiner, keycap
+    "\U000E0020-\U000E007F"     # tag characters (regional flags)
     "]+")
 
-# Aufräumen
+# Cleanup
 _EMPTY_BRACKETS = re.compile(r"\(\s*[,;:.]?\s*\)|\[\s*\]|\{\s*\}|„\s*“|\"\s*\"")
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+(?=[,.;:!?](?:\s|$))")
 _DUP_PUNCT = re.compile(r"([,;:])(?:\s*[,;:])+")
-_PUNCT_BEFORE_END = re.compile(r"[,;:]\s*([.!?])(?!\.)")                 # „, .“ → „.“, aber „: ...“ bleibt
+_PUNCT_BEFORE_END = re.compile(r"[,;:]\s*([.!?])(?!\.)")                 # ", ." → ".", but ": ..." stays
 _DOTS = re.compile(r"\.(?:\s*\.)+")
 _LEADING = re.compile(r"^[\s,;:.!?)\]}>]+")
 _TRAILING = re.compile(r"[\s,;]+$")
@@ -368,7 +368,7 @@ _URL_TRAIL = ".,;:!?\"')]}>*_"
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Namen, Adressen und Code vorlesbar machen
+# Make names, addresses and code speakable
 # ---------------------------------------------------------------------------------------------------------------
 
 def _words_for(lang: str) -> dict[str, str]:
@@ -376,12 +376,12 @@ def _words_for(lang: str) -> dict[str, str]:
 
 
 def _ident_words(token: str) -> str:
-    """Bezeichner in Wörter: my_function → „my function“, getUserName → „get User Name“, __init__ → „init“."""
+    """Identifier into words: my_function → "my function", getUserName → "get User Name", __init__ → "init"."""
     return _CAMEL.sub(" ", _SEP_INNER.sub(" ", token).strip("_-"))
 
 
 def _is_file_name(name: str) -> bool:
-    """Sieht ``name`` wie ein Dateiname aus (bekannte Endung oder bekannte Punkt-Datei)?"""
+    """Does ``name`` look like a file name (known extension or known dot file)?"""
     stem, dot, ext = name.rpartition(".")
     if not dot:
         return False
@@ -393,7 +393,7 @@ def _is_file_name(name: str) -> bool:
 
 
 def _name_words(name: str, w: dict[str, str]) -> str:
-    """Datei- oder Ordnername zum Vorlesen: „app Punkt py“, „README“, „Node JS“, „Punkt env“, „agent voice“."""
+    """File or folder name to read aloud: "app Punkt py", "README", "Node JS", "Punkt env", "agent voice"."""
     lead = ""
     if name.startswith(".") and len(name) > 1:
         lead, name = w["dot"] + " ", name.lstrip(".")
@@ -405,12 +405,12 @@ def _name_words(name: str, w: dict[str, str]) -> str:
         if ext.lower() in _DOC_EXT and _SHOUT.fullmatch(stem):
             return lead + _ident_words(stem)                      # README.md, CHANGELOG.md
         if len(parts) == 2 and ext == "js" and stem[:1].isupper() and stem.isalnum():
-            return f"{lead}{stem} JS"                             # Node.js, Vue.js: ein Name, keine Datei
+            return f"{lead}{stem} JS"                             # Node.js, Vue.js: a name, not a file
     return lead + f" {w['dot']} ".join(_ident_words(p) for p in parts)
 
 
 def _host_words(host: str, w: dict[str, str]) -> str:
-    """Nur der Rechnername, ohne www und Zugangsdaten, Punkte gesprochen: „github Punkt com“."""
+    """Only the host name, without www and credentials, dots spoken: "github Punkt com"."""
     host = host.rsplit("@", 1)[-1]
     host, _, port = host.partition(":")
     if host[:4].lower() == "www.":
@@ -422,7 +422,7 @@ def _host_words(host: str, w: dict[str, str]) -> str:
 
 
 def _split_trail(token: str) -> tuple[str, str]:
-    """Satzzeichen am Ende gehören nicht zur Adresse; Klammern, die in ihr aufgehen (Wikipedia), schon."""
+    """Punctuation at the end is not part of the address; parentheses that balance inside it (Wikipedia) are."""
     core = token.rstrip(_URL_TRAIL)
     tail = token[len(core):]
     while tail[:1] == ")" and core.count("(") > core.count(")"):
@@ -450,8 +450,8 @@ def _email_sub(m: re.Match[str], w: dict[str, str]) -> str:
 
 
 def _path_sub(m: re.Match[str], w: dict[str, str]) -> str:
-    """Pfad im Fließtext → letzter Bestandteil. Ohne / am Anfang nur, wenn er auf einen Dateinamen endet
-    (sonst wären „und/oder“ und „km/h“ Pfade)."""
+    """Path in prose → last component. Without a leading / only if it ends in a file name
+    (otherwise "und/oder" and "km/h" would be paths)."""
     token = m.group(0)
     core = token.rstrip(".,;:!?")
     tail = token[len(core):]
@@ -473,12 +473,12 @@ def _file_sub(m: re.Match[str], w: dict[str, str]) -> str:
 
 
 def _chain_words(chain: str) -> str:
-    """self.model.generate → „self model generate“."""
+    """self.model.generate → "self model generate"."""
     return " ".join(_ident_words(p) for p in chain.split(".") if p)
 
 
 def _code_token(token: str, w: dict[str, str]) -> str:
-    """Ein Wort aus Inline-Code: Schalter, Pfad, Datei, Bezeichner; alles andere bleibt, wie es ist."""
+    """One word from inline code: flag, path, file, identifier; everything else stays as it is."""
     m = _CODE_FLAG.fullmatch(token)
     if m:                                                         # --force → force, --model=opus → model opus
         name = _ident_words(m.group(1))
@@ -488,7 +488,7 @@ def _code_token(token: str, w: dict[str, str]) -> str:
         return token
     name, eq, value = core.partition("=")
     if eq and value and value[0] not in "=>" and _CODE_IDENT.fullmatch(name):
-        # NODE_ENV=production → „NODE ENV = production“, das „=“ wird in _symbols zu „gleich“
+        # NODE_ENV=production → "NODE ENV = production", _symbols turns the "=" into "gleich"
         return f"{_code_token(name, w)} = {_code_token(value, w)}"
     if "/" in core or "\\" in core:                               # src/app.py → app Punkt py
         parts = [p for p in _PATH_SPLIT.split(core) if p and p not in (".", "..", "~")]
@@ -503,11 +503,11 @@ def _code_token(token: str, w: dict[str, str]) -> str:
         return _chain_words(core)
     if _CODE_IDENT.fullmatch(core) and _HAS_LETTER.search(core):
         return _ident_words(core)
-    return _SNAKE.sub(" ", token) if "_" in token else token     # $MY_VAR → „$MY VAR“: nie ein Unterstrich
+    return _SNAKE.sub(" ", token) if "_" in token else token     # $MY_VAR → "$MY VAR": never an underscore
 
 
 def _code_words(code: str, w: dict[str, str]) -> str:
-    """Inhalt eines Inline-Code-Abschnitts (`…`), Wort für Wort."""
+    """Content of an inline code span (`…`), word by word."""
     code = code.strip()
     if not code:
         return ""
@@ -517,7 +517,7 @@ def _code_words(code: str, w: dict[str, str]) -> str:
         code = _EMAIL.sub(lambda m: _email_sub(m, w), code)
     if ":" in code:
         code = _HOST_PORT.sub(lambda m: _host_words(m.group(0), w), code)
-    # Klammern spricht niemand mit: useState() → „use State“, console.log("hi") → „console log hi“.
+    # Nobody reads the brackets aloud: useState() → "use State", console.log("hi") → "console log hi".
     if "(" in code:
         code = _CHAIN_CALL.sub(lambda m: _chain_words(m.group(1)), code)
     code = _CODE_BRACKETS.sub(" ", code)
@@ -525,12 +525,12 @@ def _code_words(code: str, w: dict[str, str]) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Zeilen, HTML, Markdown im Satz, Symbole
+# Lines, HTML, Markdown within the sentence, symbols
 # ---------------------------------------------------------------------------------------------------------------
 
 def _is_table_row(s: str) -> bool:
-    """Trennzeile (|---|:--:|) oder mindestens zwei frei stehende Spaltenstriche („| a | b |“, „| a | b“, „a | b | c“).
-    Striche in Inline-Code zählen nicht; „|V| − 1 Durchläufe“ und „a || b“ sind Text."""
+    """Separator row (|---|:--:|) or at least two free-standing column bars ("| a | b |", "| a | b", "a | b | c").
+    Bars in inline code do not count; "|V| − 1 Durchläufe" and "a || b" are text."""
     if _TABLE_SEP.fullmatch(s):
         return True
     if "`" in s:
@@ -539,8 +539,8 @@ def _is_table_row(s: str) -> bool:
 
 
 def _strip_line(line: str) -> tuple[str | None, bool]:
-    """Markdown am Zeilenanfang weg. Gibt (Text, gliedernd) zurück; None für Zeilen, die ganz wegfallen
-    (Tabellen, Trennlinien, ein Listenzeichen ohne Text). Gliedernd sind Überschriften und Listenpunkte."""
+    """Remove Markdown at the start of the line. Returns (text, structuring); None for lines that are dropped
+    entirely (tables, horizontal rules, a list marker without text). Headings and list items are structuring."""
     s = line.strip()
     if not s:
         return "", False
@@ -559,14 +559,14 @@ def _strip_line(line: str) -> tuple[str | None, bool]:
     if _ORPHAN_MARKER.fullmatch(s):
         return None, False
     m = _BULLET.match(s)
-    if m and not (s[0].isdigit() and _MONTH_AFTER.match(s)):       # „14. November …“ ist kein Listenpunkt
+    if m and not (s[0].isdigit() and _MONTH_AFTER.match(s)):       # "14. November …" is not a list item
         return s[m.end():], True
     return s, False
 
 
 def _join_lines(text: str) -> str:
-    """Zeilenweises Markdown abbauen und die Zeilen zu einem Satzfluss verbinden. Nach Überschriften, Listenpunkten
-    und Absätzen ohne eigenes Satzzeichen kommt ein Punkt, damit die Stimme dort absetzt."""
+    """Remove line-based Markdown and join the lines into one flow of sentences. Headings, list items and
+    paragraphs without punctuation of their own get a period after them, so that the voice pauses there."""
     if "\n" not in text and "\r" not in text:
         return _strip_line(text)[0] or ""
     texts: list[str] = []
@@ -588,7 +588,7 @@ def _tag_sub(m: re.Match[str]) -> str:
 
 
 def _html(text: str) -> str:
-    """HTML-Tags weg, ihr Text bleibt; Kommentare, Skripte und <laughs>-Regie ganz weg."""
+    """Remove HTML tags but keep their text; remove comments, scripts and <laughs> stage directions entirely."""
     if "<!--" in text:
         text = _COMMENT.sub(" ", text)
     text = _SCRIPT.sub(" ", text)
@@ -598,7 +598,7 @@ def _html(text: str) -> str:
 
 
 def _prose(text: str, w: dict[str, str]) -> str:
-    """Fließtext außerhalb von Inline-Code: Adressen, Pfade, Dateien, Regie, Hervorhebungen, Restzeichen."""
+    """Prose outside of inline code: addresses, paths, files, stage directions, emphasis, leftover characters."""
     if not text or text.isspace():
         return text
     if "://" in text or "www." in text or "WWW." in text:
@@ -629,8 +629,8 @@ def _prose(text: str, w: dict[str, str]) -> str:
     if "\\" in text:
         text = _ESCAPE.sub("", text)
     if "*" in text:
-        text = _MULT.sub(" × ", text)                             # 3 * 4, n*m → „3 mal 4“, „n mal m“
-        text = _MULT_SPACED.sub(" × ", text)                      # a * b → „a mal b“
+        text = _MULT.sub(" × ", text)                             # 3 * 4, n*m → "3 mal 4", "n mal m"
+        text = _MULT_SPACED.sub(" × ", text)                      # a * b → "a mal b"
         text = _BOLD_STAR.sub(r"\1", text)
         text = _EM_STAR.sub(r"\1", text)
         text = text.replace("*", "")
@@ -652,7 +652,7 @@ def _prose(text: str, w: dict[str, str]) -> str:
 
 
 def _inline(text: str, w: dict[str, str]) -> str:
-    """Text in Fließtext und Inline-Code zerlegen und beides für sich behandeln."""
+    """Split text into prose and inline code and handle each on its own."""
     if "`" not in text:
         return _prose(text, w)
     out: list[str] = []
@@ -666,9 +666,9 @@ def _inline(text: str, w: dict[str, str]) -> str:
 
 
 def _symbols(text: str, w: dict[str, str]) -> str:
-    """Zeichen, die eine Stimme nicht lesen kann, werden Wörter; Emojis und Piktogramme fallen weg."""
+    """Characters a voice cannot read become words; emojis and pictographs are dropped."""
     text = _SYMBOL.sub(lambda m: f" {w[_SYMBOL_KEY[m.group(0)]]} ", text)
-    if "*" in text:                                               # nur noch in Code möglich: `3 * 4`
+    if "*" in text:                                               # by now only possible in code: `3 * 4`
         text = _MULT.sub(f" {w['times']} ", text)
     if "~" in text:
         text = _APPROX.sub(w["about"] + " ", text)
@@ -699,7 +699,7 @@ def _dots(m: re.Match[str]) -> str:
 
 
 def _cleanup(text: str) -> str:
-    """Leerraum und Satzzeichen, die nach dem Entfernen übrig bleiben, ordnen."""
+    """Tidy up the whitespace and punctuation left over after the removals."""
     text = _WS.sub(" ", text)
     text = _EMPTY_BRACKETS.sub(" ", text)
     text = _SPACE_BEFORE_PUNCT.sub("", text)
@@ -713,19 +713,19 @@ def _cleanup(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Öffentlich
+# Public
 # ---------------------------------------------------------------------------------------------------------------
 
 def speakable(sentence: str, lang: str) -> str:
-    """Macht einen Satz der Antwort vorlesbar (``lang``: 'de' oder 'en'). Leer, wenn nichts Sprechbares bleibt.
+    """Makes a sentence of the reply speakable (``lang``: 'de' or 'en'). Empty if nothing speakable is left.
 
-    Zahlen, Daten und Einheiten bleiben unverändert stehen (die Normalisierung schreibt sie aus).
+    Numbers, dates and units stay unchanged (the normalization spells them out).
     """
     if not sentence or sentence.isspace():
         return ""
     w = _words_for(lang)
     text = sentence
-    if "```" in text or "~~~" in text:                            # Sicherheitsnetz, falls der Strom-Filter fehlt
+    if "```" in text or "~~~" in text:                            # safety net in case the stream filter is missing
         fence = CodeFenceFilter()
         text = fence.feed(text) + fence.flush()
     if "<" in text:
@@ -738,7 +738,7 @@ def speakable(sentence: str, lang: str) -> str:
         text = _LINK.sub(r"\1", text)
         text = _REF_LINK.sub(r"\1", text)
     if "::" in text:
-        text = _SCOPE.sub(" ", text)                              # Vec::new() → „Vec new“, nicht „Vec:new“
+        text = _SCOPE.sub(" ", text)                              # Vec::new() → "Vec new", not "Vec:new"
     text = _inline(text, w)
     text = _symbols(text, w)
     return _cleanup(text)

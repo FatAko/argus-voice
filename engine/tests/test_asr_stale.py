@@ -1,4 +1,4 @@
-"""Überholte Erkennungsaufträge entfallen, bevor sie rechnen (ohne Modell, mit Ersatz für Parakeet)."""
+"""Outdated recognition jobs are dropped before they compute (without the model, with a stand-in for Parakeet)."""
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -28,9 +28,9 @@ def test_stale_job_is_skipped_and_fresh_job_runs():
     block = threading.Event()
     asr = fake_asr(block)
     epoch = {"v": 1}
-    busy = asr.submit(np.zeros(100, np.float32))  # belegt den Arbeitsthread
+    busy = asr.submit(np.zeros(100, np.float32))  # occupies the worker thread
     old = asr.submit(np.zeros(200, np.float32), stale=lambda: epoch["v"] != 1)
-    epoch["v"] = 2  # weitergesprochen, bevor der Auftrag an der Reihe war
+    epoch["v"] = 2  # speech went on before the job's turn came
     new = asr.submit(np.zeros(300, np.float32), stale=lambda: epoch["v"] != 2)
     block.set()
     assert busy.result(2) is not None

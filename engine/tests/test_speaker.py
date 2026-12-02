@@ -1,5 +1,5 @@
-"""Sprachausgabe mit einer Ersatzstimme: Ansagen zählen nicht als Claudes Worte, Abbruch verstummt sofort,
-„speaking“ gilt auch, während der erste Satz noch entsteht."""
+"""Speech output with a stand-in voice: announcements do not count as Claude's words, cancelling goes silent at once,
+"speaking" also holds while the first sentence is still being generated."""
 import threading
 import time
 
@@ -87,7 +87,7 @@ def test_speaking_covers_synthesis_of_first_sentence():
     sp.begin("t3", kind="turn", lang="de")
     sp.feed("t3", "Das ist ein Satz.")
     sp.end("t3")
-    time.sleep(0.1)  # die Stimme rechnet noch, es ist noch nichts eingereiht
+    time.sleep(0.1)  # the voice is still computing, nothing is queued yet
     assert not audio.parts
     assert sp.speaking
     assert done.wait(5)
@@ -124,10 +124,10 @@ def test_clause_piece_gets_short_pause():
     sp.feed("t6", "Die Hauptstadt von Australien ist Canberra, nicht Sydney, wie viele denken.")
     sp.end("t6")
     assert done.wait(5)
-    assert voice.texts[0] == "Die Hauptstadt von Australien ist Canberra"  # ohne Komma an die Stimme
+    assert voice.texts[0] == "Die Hauptstadt von Australien ist Canberra"  # sent to the voice without the comma
     silences = [len(p) for p in audio.parts if not np.any(p)]
-    assert silences[0] == int(0.08 * RATE)  # nach dem Halbsatz nur eine Atempause
-    assert silences[1] == int(0.22 * RATE)  # nach dem Satz die normale Pause
+    assert silences[0] == int(0.08 * RATE)  # after the clause only a breath pause
+    assert silences[1] == int(0.22 * RATE)  # after the sentence the normal pause
     sp.close()
 
 
@@ -160,7 +160,7 @@ def test_drop_clips_keeps_claudes_audio_queued_after_ack():
     assert done.wait(5)
     before = audio.flushes
     sp.drop_clips()
-    assert audio.flushes == before  # Claudes Satz steht noch im Puffer: nicht wegwerfen
+    assert audio.flushes == before  # Claude's sentence is still in the buffer: do not throw it away
     assert not turn.cancel.is_set()
-    assert sp.audible_kind() == "turn"  # die verworfene Quittung zählt nicht mehr
+    assert sp.audible_kind() == "turn"  # the dropped acknowledgement no longer counts
     sp.close()

@@ -1,17 +1,17 @@
-"""Audio-Ein- und -Ausgabe: Mikrofon, Lautsprecher, Echounterdrückung, Einspeisen für Messläufe.
+"""Audio input and output: microphone, loudspeaker, echo cancellation, injection for measurement runs.
 
-Zwei getrennte Streams (48 kHz, 10-ms-Blöcke): Ein gemeinsamer Duplex-Stream über verschiedene Geräte (etwa
-Webcam-Mikrofon und Kopfhörer) puffert auf macOS rund 700 ms. Jeder Mikrofonblock läuft zusammen mit dem gerade
-abgespielten Signal durch die WebRTC-Echounterdrückung (AEC3 über livekit), damit die eigene Stimme aus dem
-Lautsprecher nicht als Nutzersprache gilt. Danach wird auf 16 kHz heruntergerechnet und in 32-ms-Rahmen an das
-Zuhören gegeben.
+Two separate streams (48 kHz, 10 ms blocks): a shared duplex stream across different devices (such as a webcam
+microphone and headphones) buffers about 700 ms on macOS. Each microphone block goes through WebRTC echo cancellation
+(AEC3 via livekit) together with the signal being played at that moment, so that the voice's own sound from the
+loudspeaker does not count as user speech. Then it is downsampled to 16 kHz and handed to the listener in 32 ms
+frames.
 
-Wiedergabe: Jede Tonsitzung hat eine Marke (``begin_response``). Ton mit veralteter Marke wird verworfen, so dass
-nach einem Abbruch nichts Altes mehr herauskommt. ``pause`` verstummt sofort (10 ms Ausblenden, kein Knacken),
-``resume`` blendet wieder ein, ``flush`` verwirft alles.
+Playback: every sound session has a token (``begin_response``). Sound with an outdated token is dropped, so that
+nothing old comes out after an abort. ``pause`` goes silent at once (10 ms fade-out, no click), ``resume`` fades
+back in, ``flush`` discards everything.
 
-Messläufe (``inject=True``): Statt des Mikrofons wird Audio eingespeist, im Takt des echten Lautsprecher-Streams,
-damit Zeitmessungen stimmen. ``echo_sim`` simuliert dabei den Weg Lautsprecher → Mikrofon (Verstärkung, Verzögerung).
+Measurement runs (``inject=True``): instead of the microphone, audio is injected, paced by the real loudspeaker
+stream so that timings are correct. ``echo_sim`` simulates the path loudspeaker -> microphone (gain, delay).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ import soxr
 
 RATE = 48000
 BLOCK = 480  # 10 ms
-FRAME16 = 512  # 32 ms bei 16 kHz
+FRAME16 = 512  # 32 ms at 16 kHz
 
 
 def list_devices() -> str:
@@ -37,15 +37,15 @@ def list_devices() -> str:
     for i, d in enumerate(sd.query_devices()):
         kinds = []
         if d["max_input_channels"] > 0:
-            kinds.append("Eingang" + (" (Standard)" if i == default_in else ""))
+            kinds.append("input" + (" (default)" if i == default_in else ""))
         if d["max_output_channels"] > 0:
-            kinds.append("Ausgang" + (" (Standard)" if i == default_out else ""))
+            kinds.append("output" + (" (default)" if i == default_out else ""))
         lines.append(f"{i:3d}  {d['name']:<48s} {', '.join(kinds)}")
     return "\n".join(lines)
 
 
 def find_device(name: str | int | None, kind: str) -> int | None:
-    """Gerät nach Nummer oder Namensteil; ``None`` = Systemstandard."""
+    """Device by number or part of its name; ``None`` = system default."""
     if name is None or name == "":
         return None
     key = "max_input_channels" if kind == "input" else "max_output_channels"
@@ -54,17 +54,17 @@ def find_device(name: str | int | None, kind: str) -> int | None:
     for i, d in enumerate(sd.query_devices()):
         if str(name).lower() in d["name"].lower() and d[key] > 0:
             return i
-    raise ValueError(f"Kein {'Eingabe' if kind == 'input' else 'Ausgabe'}gerät mit „{name}“ gefunden.")
+    raise ValueError(f"No {'input' if kind == 'input' else 'output'} device matching \"{name}\" found.")
 
 
 def looks_like_headphones(name: str) -> bool:
-    """Kopfhörer brauchen keine Echounterdrückung (sie würde dort nur die eigene Stimme dämpfen)."""
+    """Headphones need no echo cancellation (there it would only attenuate the user's own voice)."""
     return bool(re.search(r"headphone|headset|kopfh|airpods|earbud|ohrh|buds|earphone|beats|bose|sony wh|wf-",
                           name, re.I))
 
 
 def _default_output_id() -> int | None:
-    """Kennung des aktuellen macOS-Standardausgangs (CoreAudio, ohne PortAudio: dessen Geräteliste veraltet)."""
+    """ID of the current macOS default output (from CoreAudio, not PortAudio: its device list goes stale)."""
     try:
         import ctypes
         import ctypes.util
@@ -99,10 +99,10 @@ def _has_signal(index: int) -> bool:
 
 
 def pick_devices(input_name=None, output_name=None) -> tuple[int | None, int | None, list[str]]:
-    """Ein- und Ausgabegerät. Ohne Angabe gelten die Systemstandards.
+    """Input and output device. Without a name, the system defaults apply.
 
-    Sonderfall Bluetooth-Headset als Mikrofon: macOS schaltet die Kopfhörer dann in den Telefonmodus (dumpf,
-    verzögert). Liefert ein anderes Mikrofon (eingebaut, Webcam) Signal, wird deshalb dieses genommen.
+    Special case of a Bluetooth headset as the microphone: macOS then switches the headphones to call mode (muffled,
+    delayed). So if another microphone (built-in, webcam) delivers a signal, that one is used instead.
     """
     notes: list[str] = []
     devices = sd.query_devices()
@@ -116,8 +116,8 @@ def pick_devices(input_name=None, output_name=None) -> tuple[int | None, int | N
             cands.sort(key=lambda i: 0 if "MacBook" in devices[i]["name"] else 1)
             for cand in cands:
                 if _has_signal(cand):
-                    notes.append(f"Mikrofon „{devices[cand]['name']}“ statt „{devices[in_idx]['name']}“, damit die "
-                                 "Bluetooth-Kopfhörer nicht in den dumpfen Telefonmodus schalten (ändern: Einstellung input).")
+                    notes.append(f"Using \"{devices[cand]['name']}\" instead of \"{devices[in_idx]['name']}\" as the "
+                                 "microphone to keep the Bluetooth headphones out of their muffled call mode.")
                     in_idx = cand
                     break
     if out_idx is None:
@@ -132,10 +132,10 @@ class AudioIO:
         self.on_frame = on_frame
         self.input_device = input_device
         self.output_device = output_device
-        # Kein Ausgang gewählt: dem macOS-Standard folgen, auch wenn er während des Laufs wechselt
+        # No output chosen: follow the macOS default, even if it changes while running
         self.follow_default_output = output_device is None or output_device == sd.default.device[1]
-        self.on_device_change: Callable[[str, bool], None] | None = None  # (Gerätename, Kopfhörer?)
-        self.aec_auto = True  # Echounterdrückung je nach Gerät (aus bei Kopfhörern); False: fest wie beim Start
+        self.on_device_change: Callable[[str, bool], None] | None = None  # (device name, headphones?)
+        self.aec_auto = True  # echo cancellation depending on the device (off for headphones); False: fixed as at start
         self._dev_lock = threading.Lock()
         self.inject_mode = inject
         self.echo_sim = echo_sim
@@ -148,7 +148,7 @@ class AudioIO:
         self.mic_dead = False
         self.pause_time = 0.0
 
-        self._pb: collections.deque = collections.deque()  # [pcm int16, Position]
+        self._pb: collections.deque = collections.deque()  # [pcm int16, position]
         self._pb_lock = threading.Lock()
         self._buffered = 0
         self._paused = False
@@ -182,7 +182,7 @@ class AudioIO:
         self.in_stream = None
         self._thread: threading.Thread | None = None
 
-    # ------------------------------------------------------------------------------------------ Start/Stopp
+    # ------------------------------------------------------------------------------------------ Start/stop
     def start(self) -> None:
         self._running = True
         self._open_streams()
@@ -225,7 +225,7 @@ class AudioIO:
         self.in_stream = self.stream = None
 
     def _watch_output(self) -> None:
-        """Wechselt der macOS-Standardausgang (Kopfhörer an/aus), zieht die Wiedergabe mit um."""
+        """When the macOS default output changes (headphones connected/disconnected), playback moves along with it."""
         current = _default_output_id()
         while self._running:
             time.sleep(1.0)
@@ -233,13 +233,13 @@ class AudioIO:
             if now is None or now == current:
                 continue
             current = now
-            time.sleep(0.5)  # macOS braucht einen Moment, bis das neue Gerät bereit ist
+            time.sleep(0.5)  # macOS needs a moment until the new device is ready
             try:
                 self._switch_output()
             except Exception as exc:
                 import sys
 
-                print(f"[audio] Gerätewechsel fehlgeschlagen: {exc}", file=sys.stderr)
+                print(f"[audio] Device switch failed: {exc}", file=sys.stderr)
 
     def _switch_output(self) -> None:
         with self._dev_lock:
@@ -247,13 +247,13 @@ class AudioIO:
                 return
             in_name = sd.query_devices(self.input_device)["name"] if self.input_device is not None else None
             self._close_streams()
-            # PortAudio kennt neue Geräte und den neuen Standard erst nach einem Neustart
+            # PortAudio only knows about new devices and the new default after a restart
             sd._terminate()
             sd._initialize()
             self.output_device = sd.default.device[1]
             name = sd.query_devices(self.output_device)["name"]
             headphones = looks_like_headphones(name)
-            if self.aec_auto:  # Lautsprecher brauchen die Echounterdrückung, Kopfhörer nicht
+            if self.aec_auto:  # loudspeakers need echo cancellation, headphones do not
                 if headphones:
                     self.apm = None
                 elif self.apm is None:
@@ -267,7 +267,7 @@ class AudioIO:
                 try:
                     self.input_device = find_device(in_name, "input")
                 except ValueError:
-                    self.input_device = sd.default.device[0]  # altes Mikrofon ist weg: Systemstandard
+                    self.input_device = sd.default.device[0]  # old microphone is gone: system default
             self._open_streams()
             self._start_streams()
         if self.on_device_change is not None:
@@ -278,13 +278,13 @@ class AudioIO:
         with self._dev_lock:
             self._close_streams()
 
-    # ------------------------------------------------------------------------------------------ Wiedergabe
+    # ------------------------------------------------------------------------------------------ Playback
     def begin_response(self) -> int:
-        """Neue Tonsitzung; liefert ihre Marke. Ton mit älterer Marke wird verworfen."""
+        """New sound session; returns its token. Sound with an older token is dropped."""
         with self._pb_lock:
             self._pb.clear()
             self._buffered = 0
-            # _paused bleibt: hat der Mensch gerade dazwischengeredet, darf eine neue Sitzung nicht einfach loslegen
+            # _paused stays: if the person has just cut in, a new session must not simply start playing
             self._fade_out = False
             self._fade_in = False
             self._resp_played = 0
@@ -298,7 +298,7 @@ class AudioIO:
         return self._token
 
     def play(self, chunk: np.ndarray, rate: int, token: int | None = None) -> None:
-        """Hängt Ton (float32, mono, Abtastrate ``rate``) an die Wiedergabe der Sitzung ``token`` an."""
+        """Appends sound (float32, mono, sample rate ``rate``) to the playback of session ``token``."""
         if token is not None and token != self._token:
             return
         if rate != RATE:
@@ -318,7 +318,7 @@ class AudioIO:
             self._buffered += len(pcm)
 
     def pause(self) -> None:
-        """Sofort verstummen (10 ms Ausblenden); der Rest bleibt für ``resume`` erhalten."""
+        """Go silent at once (10 ms fade-out); the rest is kept for ``resume``."""
         with self._pb_lock:
             if not self._paused:
                 self._paused = True
@@ -332,7 +332,7 @@ class AudioIO:
                 self._fade_in = True
 
     def flush(self) -> None:
-        """Alles Abzuspielende verwerfen; danach beginnt eine neue Sitzung."""
+        """Discard everything still to be played; a new session begins afterwards."""
         with self._pb_lock:
             self._pb.clear()
             self._buffered = 0
@@ -351,7 +351,7 @@ class AudioIO:
 
     @property
     def audible(self) -> bool:
-        """True, solange Ton aus dem Lautsprecher kommt (mit 150 ms Nachlauf für den Raumhall)."""
+        """True while sound is coming from the loudspeaker (with a 150 ms tail for the room reverb)."""
         return (self._buffered > 0 and not self._paused) or (time.monotonic() - self._last_out_t) < 0.15
 
     @property
@@ -393,9 +393,9 @@ class AudioIO:
                 self._last_out_t = now
         return out
 
-    # ------------------------------------------------------------------------------------------ Einspeisen
+    # ------------------------------------------------------------------------------------------ Injection
     def inject(self, audio16k: np.ndarray) -> None:
-        """Spielt eine Äußerung so ein, als käme sie in Echtzeit vom Mikrofon."""
+        """Feeds in an utterance as if it came from the microphone in real time."""
         pcm = (np.clip(soxr.resample(audio16k.astype(np.float32), 16000, RATE), -1, 1) * 32767).astype(np.int16)
         with self._inj_lock:
             self.inject_start_t = None
@@ -428,7 +428,7 @@ class AudioIO:
 
     # ------------------------------------------------------------------------------------------ Callbacks
     def _write_out(self, outdata, out: np.ndarray) -> np.ndarray:
-        """Schreibt den Block auf die Lautsprecher und gibt zurück, was (als Mono) zu hören ist."""
+        """Writes the block to the loudspeakers and returns what can be heard (as mono)."""
         if len(out):
             self.out_level = min(1.0, float(np.sqrt(np.mean(np.square(out.astype(np.float32) / 32768.0)))) * 6.0)
         if self.mute_output:
@@ -458,11 +458,11 @@ class AudioIO:
         self._q.put(("out", now, out))
         self._q.put(("in", now, self._pull_inject(frames, now)))
 
-    # ------------------------------------------------------------------------------------------ Verarbeitung
+    # ------------------------------------------------------------------------------------------ Processing
     def _simulate_echo(self, mic: np.ndarray, ref: np.ndarray) -> np.ndarray:
         gain, delay = self.echo_sim
         d1 = int(delay * RATE)
-        d2 = d1 + int(0.023 * RATE)  # eine Raumreflexion
+        d2 = d1 + int(0.023 * RATE)  # one room reflection
         self._echo_hist = np.concatenate([self._echo_hist[len(ref):], ref.astype(np.float32)])
         n, h = len(ref), self._echo_hist
         echo = gain * h[len(h) - n - d1: len(h) - d1] + 0.35 * gain * h[len(h) - n - d2: len(h) - d2]
@@ -477,7 +477,7 @@ class AudioIO:
                 kind, t, block = self._q.get(timeout=0.5)
             except queue.Empty:
                 continue
-            if kind == "out":  # gerade abgespielt: Referenz für die Echounterdrückung
+            if kind == "out":  # just played: reference for echo cancellation
                 self._last_ref = block
                 if self.apm is not None and len(block) == BLOCK:
                     try:
@@ -508,9 +508,9 @@ class AudioIO:
                 frame16, fifo = fifo[:FRAME16], fifo[FRAME16:]
                 try:
                     self.on_frame(frame16, t - self.in_latency - len(fifo) / 16000.0)
-                except Exception as exc:  # die Audio-Verarbeitung darf nie sterben
+                except Exception as exc:  # audio processing must never die
                     import sys
                     import traceback
 
-                    print(f"[audio] Fehler in der Rahmenverarbeitung: {exc}", file=sys.stderr)
+                    print(f"[audio] Error in frame processing: {exc}", file=sys.stderr)
                     traceback.print_exc()

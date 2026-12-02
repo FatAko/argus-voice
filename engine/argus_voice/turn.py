@@ -1,15 +1,15 @@
-"""Ist der Nutzer fertig? Klang (Smart Turn) und Wortlaut zusammen, für Deutsch und Englisch zugleich.
+"""Has the user finished? Sound (Smart Turn) and wording together, for German and English at the same time.
 
-Die Sprache ist nicht eingestellt: Die Wortregeln beider Sprachen gelten, gewichtet nach der erkannten Sprache der
-Äußerung (``langid``). Ergebnis von ``decide`` ist eine von drei Einschätzungen:
+The language is not set: the word rules of both languages apply, weighted by the detected language of the
+utterance (``langid``). ``decide`` returns one of three verdicts:
 
-- ``done``: fertig. Ganze Fragen gelten sofort.
-- ``likely``: klingt fertig, aber Denkpausen klingen oft genauso. Die Äußerung geht *vorläufig* an Claude
-  (Claude denkt schon), bestätigt wird sie erst nach ``confirm_pause`` Stille. Spricht der Nutzer vorher weiter,
-  wird sie zurückgezogen und mit der Fortsetzung neu eingereicht. So kostet die Geduld keine Antwortzeit.
-  Kurzantworten („Ja.“, „Okay, danke.“) sind ebenfalls vorläufig, nur mit kürzerer Bestätigung (``short_confirm``):
-  Auf ein „Ja,“ folgt oft noch „aber …“, und bis dahin dürfen keine Werkzeuge laufen.
-- ``wait``: klar unfertig (endet auf „ähm“, „und“, „the“, ein Komma …): weiter zuhören, höchstens ``wait`` Sekunden.
+- ``done``: finished. Complete questions count at once.
+- ``likely``: sounds finished, but thinking pauses often sound just the same. The utterance goes to Claude
+  *provisionally* (Claude is already thinking) and is confirmed only after ``confirm_pause`` of silence. If the user
+  keeps talking before that, it is retracted and submitted again together with the continuation. That way patience
+  costs no response time. Short answers ("Ja.", "Okay, danke.") are provisional as well, only with a shorter
+  confirmation (``short_confirm``): "Ja," is often followed by "aber ...", and until then no tools may run.
+- ``wait``: clearly unfinished (ends in "ähm", "und", "the", a comma ...): keep listening, at most ``wait`` seconds.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from .langid import detect
 
-# Wörter, nach denen ein Satz praktisch nie zu Ende ist (Artikel, Präpositionen, Bindewörter, Füllwörter)
+# Words after which a sentence is practically never finished (articles, prepositions, conjunctions, filler words)
 DANGLING_DE = {
     "ähm", "äh", "ehm", "öhm", "hm", "hmm", "mhm", "also", "und", "oder", "aber", "weil", "dass", "wenn", "ob",
     "denn", "sondern", "sowie", "mit", "für", "von", "vom", "zu", "zum", "zur", "in", "im", "an", "am", "auf",
@@ -30,12 +30,12 @@ DANGLING_EN = {
     "um", "uh", "uhm", "erm", "er", "ah", "hmm", "hm", "mhm", "and", "or", "but", "because", "cause", "the", "a",
     "an", "my", "your", "our", "their", "if", "whether", "than", "although", "unless", "whereas", "nor",
 }
-DANGLING_OK_ALONE = {"also", "hm", "hmm", "mhm", "ah"}  # allein ein ganzer Beitrag („Hm.“)
-# halten nur kurze Äußerungen offen („Ich hätte gern …“, „I want to …“), am Ende ganzer Sätze aber normal
+DANGLING_OK_ALONE = {"also", "hm", "hmm", "mhm", "ah"}  # a complete contribution on their own ("Hm.")
+# keep only short utterances open ("Ich hätte gern ...", "I want to ..."), but are normal at the end of whole sentences
 WEAK_DE = {"gern", "gerne", "bitte", "noch", "sehr", "ganz", "so", "dann", "jetzt", "mal"}
 WEAK_EN = {"to", "like", "just", "with", "of", "for", "from", "about", "so", "then", "also", "maybe", "really",
            "very", "quite", "some", "any", "this", "these", "those", "into", "onto"}
-# für sich vollständige Kurzantworten (Smart Turn ist bei Einwortsätzen unzuverlässig)
+# short answers that are complete on their own (Smart Turn is unreliable for one-word sentences)
 SHORT = {
     "ja", "nein", "doch", "okay", "ok", "danke", "bitte", "genau", "stimmt", "richtig", "klar", "gut", "super",
     "tschüss", "stopp", "stop", "halt", "weiter", "vielleicht", "gerne", "gern", "nö", "ne", "jo", "schön", "toll",
@@ -46,31 +46,31 @@ SHORT = {
     "maybe", "done", "cancel", "again", "sorry", "alright", "awesome", "absolutely", "enough", "hold", "pause",
     "true", "wow", "agreed", "indeed", "definitely", "certainly", "nah", "much", "got", "it", "that's", "sounds",
 }
-# Begrüßungen sind fast immer nur der Anfang („Hallo, kannst du …“)
+# greetings are almost always just the beginning ("Hallo, kannst du ...")
 GREETINGS = {"hello", "hi", "hey", "hallo", "servus", "moin", "hiya", "there", "claude", "na"}
 
 
 def words_of(text: str) -> list[str]:
-    """Wörter einer Abschrift, klein; Zahlen zählen als Wörter („Setz den Timeout auf 30.“ endet nicht auf „auf“)."""
+    """Words of a transcript, lower case; numbers count as words ("Setz den Timeout auf 30." does not end in "auf")."""
     return [w.strip("'") for w in re.findall(r"[a-zäöüß']+|\d+(?:[.,]\d+)?", text.lower().replace("’", "'"))
             if w.strip("'")]
 
 
-# Diese Wörter halten einen Satz auch mit Schlusspunkt offen (Bindewörter, Füllwörter). Artikel, Präpositionen und
-# Pronomen dagegen beenden im Deutschen oft ganze Sätze („Führ die Tests aus.“, „Ja, mach das.“, „Wo ist er?“).
+# These words keep a sentence open even with a final period (conjunctions, filler words). Articles, prepositions and
+# pronouns, by contrast, often end complete sentences in German ("Führ die Tests aus.", "Ja, mach das.", "Wo ist er?").
 STRONG_DANGLING = {"und", "oder", "aber", "weil", "dass", "denn", "sondern", "wenn", "ob", "ähm", "äh", "ehm", "öhm",
                    "and", "or", "but", "because", "cause", "if", "um", "uh", "uhm", "erm"}
 
 
 @dataclass
 class TurnRules:
-    threshold: float = 0.5  # Smart-Turn-Wahrscheinlichkeit für „klingt fertig“
-    wait_dangling: float = 2.8  # Satz endet auf „ähm“, „und“, „the“ …
-    wait_incomplete: float = 1.6  # klingt klar unfertig (Komma, Auslassung, sehr niedriges p)
-    wait_unsure: float = 0.8  # Smart Turn unsicher (p zwischen 0,2 und threshold)
-    wait_greeting: float = 0.6  # nur „Hallo“: kurz auf die Fortsetzung warten
-    confirm_pause: float = 1.0  # so lange Stille bestätigt eine vorläufige Äußerung
-    short_confirm: float = 0.6  # Bestätigung einer Kurzantwort („Ja.“, „Danke.“)
+    threshold: float = 0.5  # Smart Turn probability for "sounds finished"
+    wait_dangling: float = 2.8  # sentence ends in "ähm", "und", "the" ...
+    wait_incomplete: float = 1.6  # sounds clearly unfinished (comma, ellipsis, very low p)
+    wait_unsure: float = 0.8  # Smart Turn unsure (p between 0.2 and threshold)
+    wait_greeting: float = 0.6  # only "Hallo": wait briefly for the continuation
+    confirm_pause: float = 1.0  # this much silence confirms a provisional utterance
+    short_confirm: float = 0.6  # confirmation of a short answer ("Ja.", "Danke.")
 
 
 def is_short_answer(text: str) -> bool:
@@ -79,7 +79,7 @@ def is_short_answer(text: str) -> bool:
 
 
 def decide(p_complete: float, text: str, rules: TurnRules, lang_hint: str = "de") -> tuple[str, float]:
-    """(Einschätzung, Wartezeit): ('done', 0) | ('likely', confirm_pause) | ('wait', Sekunden)."""
+    """(verdict, wait time): ('done', 0) | ('likely', confirm_pause) | ('wait', seconds)."""
     words = words_of(text)
     if not words:
         return "wait", rules.wait_incomplete
@@ -97,9 +97,9 @@ def decide(p_complete: float, text: str, rules: TurnRules, lang_hint: str = "de"
         return "likely", rules.short_confirm
     question = stripped.endswith(("?", "!"))
     if stripped.endswith("?") and len(words) >= 2 and last not in STRONG_DANGLING:
-        return "done", 0.0  # Parakeet setzt ein Fragezeichen nur, wenn es eine Frage gehört hat („Wie heiße ich?“)
+        return "done", 0.0  # Parakeet only writes a question mark if it heard a question ("Wie heiße ich?")
     if question and len(words) >= 4:
-        return "done", 0.0  # eine ganze Aufforderung, egal womit sie endet
+        return "done", 0.0  # a complete request, no matter what it ends with
     closed = stripped.endswith((".", "!", "?")) and p_complete >= rules.threshold
     if last in dangling and not (len(words) <= 2 and last in DANGLING_OK_ALONE) and not (closed and last not in STRONG_DANGLING):
         return "wait", rules.wait_dangling
@@ -112,13 +112,13 @@ def decide(p_complete: float, text: str, rules: TurnRules, lang_hint: str = "de"
     if stripped.endswith(".") and len(words) >= 3 and p_complete >= 0.15:
         return "likely", rules.confirm_pause
     if p_complete < 0.1:
-        # Der Klang sagt fast sicher „unfertig“ (Stimme bleibt oben, bricht mitten im Satz ab). Dem Wortlaut ist dann
-        # nicht zu trauen: Parakeet ergänzt abgebrochene Sätze manchmal („I would like“ → „I would like to do that.“).
+        # The sound says "unfinished" almost for sure (pitch stays up, breaks off mid-sentence). The wording cannot be
+        # trusted then: Parakeet sometimes completes cut-off sentences ("I would like" -> "I would like to do that.").
         return "wait", rules.wait_dangling
     return "wait", rules.wait_unsure if p_complete >= 0.2 else rules.wait_incomplete
 
 
-# ------------------------------------------------------------------------------------------ Stopp-Befehle
+# ------------------------------------------------------------------------------------------ Stop commands
 _STOP_KEYS = {"stopp", "stop", "halt", "warte", "wart", "moment", "abbrechen", "abbruch", "ruhe", "still",
               "aufhören", "cancel", "reicht", "genug", "wait", "hold", "pause", "enough", "quiet", "silence",
               "shush", "shh", "abort", "nevermind"}
@@ -132,7 +132,7 @@ _STOP_FILLER = {"mal", "bitte", "kurz", "doch", "jetzt", "sofort", "eben", "eine
 
 
 def _sound_key(word: str) -> str:
-    """Grobe Lautform eines Worts: ähnliche Konsonanten zusammengelegt, Doppelbuchstaben einfach."""
+    """Rough sound shape of a word: similar consonants merged, double letters made single."""
     w = word.replace("sch", "s").replace("sh", "s")
     w = w.translate(str.maketrans({"c": "s", "z": "s", "f": "p", "b": "p", "d": "t", "v": "p", "w": "p"}))
     out: list[str] = []
@@ -143,8 +143,8 @@ def _sound_key(word: str) -> str:
 
 
 def sounds_like_stop(text: str) -> bool:
-    """Ein einzelnes Wort, das wie „Stopp“, „Stop“ oder „Halt“ klingt. Unter Lautsprecher-Echo verhört sich Parakeet
-    bei einem kurzen Wort gelegentlich in eine andere seiner 25 Sprachen („čtof“, „Stob“); nur beim Reinreden genutzt."""
+    """A single word that sounds like "Stopp", "Stop" or "Halt". Under loudspeaker echo, Parakeet occasionally mishears
+    a short word as one from another of its 25 languages ("čtof", "Stob"); used only during barge-in."""
     import unicodedata
 
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
@@ -153,8 +153,8 @@ def sounds_like_stop(text: str) -> bool:
 
 
 def is_stop_command(text: str) -> bool:
-    """„Stopp“, „Warte mal kurz“, „Das reicht“, „Hold on“, „Never mind“: nur Halt- und Füllwörter, mindestens ein
-    Haltwort. „Stopp den Server“ oder „Stop the build“ sind dagegen Bitten an Claude."""
+    """Only stop words and filler words, with at least one stop word: "Stopp", "Warte mal kurz", "Das reicht",
+    "Hold on", "Never mind". "Stopp den Server" or "Stop the build", by contrast, are requests to Claude."""
     w = words_of(text)
     if not w or len(w) > 7:
         return False

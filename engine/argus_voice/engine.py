@@ -1,10 +1,10 @@
-"""Die Engine: verbindet Mikrofon, Zuhören, Erkennung, Stimme und die Verbindung zu Claude Code.
+"""The engine: connects microphone, listening, recognition, voice and the connection to Claude Code.
 
-Verbindung zum Mod (TypeScript in Claude Code), Protokoll siehe ``docs/PROTOKOLL.md``:
-- stdout: Ereignisse als JSON-Zeilen, sonst nichts.
-- Unix-Socket (HTTP POST, JSON): Kommandos des Mods, strikt der Reihe nach.
-- stderr: Menschenlesbares für die Fehlersuche.
-Die Uhr ist ``time.monotonic()``; nach außen gehen Millisekunden seit der Epoche (``t_*``) und Dauern (``*_ms``).
+Connection to the mod (TypeScript in Claude Code), protocol in ``docs/PROTOKOLL.md``:
+- stdout: events as JSON lines, nothing else.
+- Unix socket (HTTP POST, JSON): commands from the mod, strictly one after another.
+- stderr: human-readable output for debugging.
+The clock is ``time.monotonic()``; what leaves the engine is epoch milliseconds (``t_*``) or durations (``*_ms``).
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def log(msg: str) -> None:
 
 
 class Events:
-    """JSON-Zeilen auf stdout (thread-sicher)."""
+    """JSON lines on stdout (thread-safe)."""
 
     def __init__(self, stream=None, on_broken=None):
         self.stream = stream or sys.stdout
@@ -60,7 +60,7 @@ class Engine:
                  state_dir: Path | None = None, lang: str = "de", greeting: bool = True, ack_on_provisional_p: float = 0.3,
                  project: str | None = None):
         self.events = events
-        self.project = project  # Projektordner von Claude Code: seine Dateinamen erkennt Parakeet bevorzugt
+        self.project = project  # Claude Code's project folder: Parakeet recognizes its file names preferentially
         self._terms_t = 0.0
         self.audio = audio
         self.asr = asr
@@ -82,14 +82,14 @@ class Engine:
         self.retracted: set[int] = set()
         self.turn_utt: dict[str, int] = {}
         self.metrics: dict[str, dict] = {}
-        self.first_sound: dict[int, float] = {}  # Äußerung -> erster Ton (Quittung, Ansage oder Antwort)
-        self.ack_sound: dict[int, float] = {}  # Äußerung -> Beginn der Quittung
-        self.ack_utt: dict[str, int] = {}  # Antwort-Id der Quittung -> Äußerung
+        self.first_sound: dict[int, float] = {}  # utterance -> first sound (acknowledgement, announcement or reply)
+        self.ack_sound: dict[int, float] = {}  # utterance -> start of the acknowledgement
+        self.ack_utt: dict[str, int] = {}  # reply id of the acknowledgement -> utterance
         self._state = ""
         self._stopped = threading.Event()
         self._warned_mic = False
 
-    # ------------------------------------------------------------------------------------------ Start/Stopp
+    # ------------------------------------------------------------------------------------------ Start/stop
     def start(self) -> None:
         self.audio.start()
         threading.Thread(target=self._tick, name="state", daemon=True).start()
@@ -103,7 +103,7 @@ class Engine:
             pass
         self.audio.stop()
 
-    # ------------------------------------------------------------------------------------------ Zustand
+    # ------------------------------------------------------------------------------------------ State
     def _compute_state(self) -> str:
         if self.listener.muted and not self.speaker.speaking:
             return "muted"
@@ -129,15 +129,15 @@ class Engine:
                 self.events.emit("level", **{"in": mic, "out": out})
             if self.audio.mic_dead and not self._warned_mic:
                 self._warned_mic = True
-                self.events.emit("notice", text="Vom Mikrofon kommt kein Signal. Hat das Terminal die Mikrofon-"
-                                 "Berechtigung (Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon)?")
-            if os.getppid() == 1:  # Claude Code ist weg
-                log("Elternprozess beendet, Engine stoppt.")
+                self.events.emit("notice", text="No signal from the microphone. Does the terminal have the microphone "
+                                 "permission (System Settings › Privacy & Security › Microphone)?")
+            if os.getppid() == 1:  # Claude Code is gone
+                log("Parent process ended, stopping the engine.")
                 os.kill(os.getpid(), signal.SIGTERM)
                 return
 
     def _keep_warm(self) -> None:
-        """Hält die Erkennung auf der GPU warm, solange niemand spricht (macOS lagert sonst aus)."""
+        """Keeps the recognition warm on the GPU while nobody is speaking (otherwise macOS swaps it out)."""
         while not self._stopped.wait(8.0):
             if self.listener.in_speech or self.speaker.speaking:
                 continue
@@ -147,7 +147,7 @@ class Engine:
                 except Exception:
                     return
 
-    # ------------------------------------------------------------------------------------------ Hören
+    # ------------------------------------------------------------------------------------------ Listening
     def _on_listen_event(self, kind: str, **data) -> None:
         if kind == "speech_start":
             if time.monotonic() - getattr(self.asr, "last_t", 0.0) > 4.0:
@@ -179,7 +179,7 @@ class Engine:
             interrupted=utt.interrupted, ack=ack, busy_turn=self.busy_turn, t_start=wall_ms(utt.t_start),
             t_end=wall_ms(utt.t_end), t_commit=wall_ms(utt.t_commit), decision_ms=round((utt.t_commit - utt.t_end) * 1000),
             stt_ms=round(utt.stt_ms), turn_ms=round(utt.turn_ms), p=round(utt.p_complete, 2), why=utt.why)
-        log(f"Du ({utt.lang}, {utt.status}): {utt.text}   [{(utt.t_commit - utt.t_end) * 1000:.0f} ms, {utt.why}]")
+        log(f"You ({utt.lang}, {utt.status}): {utt.text}   [{(utt.t_commit - utt.t_end) * 1000:.0f} ms, {utt.why}]")
 
     def _on_confirm(self, utt: Utterance) -> None:
         with self.lock:
@@ -202,17 +202,17 @@ class Engine:
             turns = [t for t, u in self.turn_utt.items() if u == utt.id]
             for turn in turns:
                 self.speaker.cancel(turn)
-        for rid, uid in list(self.ack_utt.items()):  # eine Quittung für das Zurückgezogene verstummt
+        for rid, uid in list(self.ack_utt.items()):  # an acknowledgement for the retracted utterance goes silent
             if uid == utt.id:
                 self.speaker.cancel(rid)
         self.events.emit("utterance_retracted", id=utt.id)
-        log(f"zurückgezogen: {utt.text}")
+        log(f"retracted: {utt.text}")
 
     def _play_ack(self, utt: Utterance, phrase: str) -> None:
         clip = self.ack.clip(phrase, utt.lang)
         if clip is None or not len(clip):
             return
-        # Claude war schneller (Text für die Antwort liegt schon bereit): keine Quittung mehr
+        # Claude was faster (the text for the reply is already there): no acknowledgement any more
         for turn, u in list(self.turn_utt.items()):
             r = self.speaker.replies.get(turn)
             if u == utt.id and r is not None and r.t_first_sentence is not None:
@@ -220,7 +220,7 @@ class Engine:
         reply = self.speaker.play_clip(Clip(phrase, clip, self.ack.rate(utt.lang)), kind="ack", t_ref=utt.t_end)
         self.ack_utt[reply.rid] = utt.id
 
-    # ------------------------------------------------------------------------------------------ Sprechen
+    # ------------------------------------------------------------------------------------------ Speaking
     def _on_speech_event(self, kind: str, reply=None, **data) -> None:
         if kind == "reply_audio_start" and reply is not None:
             t_audio = self.speaker.first_audio_time(reply) or time.monotonic()
@@ -276,7 +276,7 @@ class Engine:
         if self.ack is not None and row["latency_ms"] is not None:
             self.ack.recent_latency = (self.ack.recent_latency + [row["latency_ms"] / 1000])[-5:]
 
-    # ------------------------------------------------------------------------------------------ Kommandos
+    # ------------------------------------------------------------------------------------------ Commands
     def command(self, path: str, body: dict) -> dict:
         if path == "/turn/start":
             turn, uid = str(body["turn"]), body.get("utterance")
@@ -291,7 +291,7 @@ class Engine:
                         return {"ok": False, "retracted": True}
                 reply = self.speaker.begin(turn, kind="turn", t_ref=utt.t_end if utt else None,
                                            lang=utt.lang if utt else self.lang, held=held)
-                # Bestätigung oder Rückzug können zwischen Prüfung und Anlegen eingetroffen sein
+                # a confirmation or retraction may have arrived between the check and creating the reply
                 if held and uid in self.confirmed:
                     self.speaker.release(turn)
                 if uid is not None and uid in self.retracted:
@@ -339,10 +339,10 @@ class Engine:
         if path == "/shutdown":
             threading.Thread(target=lambda: (time.sleep(0.05), os.kill(os.getpid(), signal.SIGTERM)), daemon=True).start()
             return {"ok": True}
-        return {"ok": False, "error": f"unbekannt: {path}"}
+        return {"ok": False, "error": f"unknown: {path}"}
 
     def _refresh_terms(self) -> None:
-        """Nach einem Turn können Dateien dazugekommen sein: Namen neu einlesen (höchstens alle 10 s)."""
+        """After a turn there may be new files: read the names again (at most every 10 s)."""
         if not self.project or not getattr(self.asr, "beam", 0) or time.monotonic() - self._terms_t < 10.0:
             return
         self._terms_t = time.monotonic()
@@ -351,7 +351,7 @@ class Engine:
 
             self.asr.set_terms(project_terms(self.project))
         except Exception as exc:
-            self.events.emit("log", text=f"Projektwörter: {type(exc).__name__}: {exc}")
+            self.events.emit("log", text=f"Project terms: {type(exc).__name__}: {exc}")
 
     def status(self) -> dict:
         return {"state": self._state or self._compute_state(), "lang": self.lang, "voice": self.voice.name,
@@ -360,7 +360,7 @@ class Engine:
                 "in_latency_ms": round(self.audio.in_latency * 1000)}
 
 
-# ---------------------------------------------------------------------------------------------- Steuer-Socket
+# ---------------------------------------------------------------------------------------------- Control socket
 class _Handler(BaseHTTPRequestHandler):
     engine: Engine = None  # type: ignore[assignment]
 
@@ -381,7 +381,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, *args):  # still
+    def log_message(self, *args):  # quiet
         pass
 
 
