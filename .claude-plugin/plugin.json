@@ -1,5 +1,5 @@
 {
-  "name": "agent-voice-2",
+  "name": "argus-voice",
   "version": "0.1.0",
   "description": "Sprachmodus für Claude Code, zweisprachig (Deutsch und Englisch): Hören mit NVIDIA Parakeet, Sprechen mit Qwen3-TTS (eine Stimme, der Butler, für beide Sprachen), alles lokal; denken und handeln tut das per /model gewählte Modell.",
   "author": {

@@ -1,7 +1,7 @@
 """Stille am Anfang und am Ende: Pausen im Satz bleiben, Stille am Ende fällt weg."""
 import numpy as np
 
-from agent_voice2.voice import gate_leading_silence, trim_trailing_silence
+from argus_voice.voice import gate_leading_silence, trim_trailing_silence
 
 RATE = 24000
 
@@ -63,7 +63,7 @@ def test_gate_then_trim_chain():
 
 
 def test_clip_problem_flags_sound_after_pause():
-    from agent_voice2.ack import clip_problem
+    from argus_voice.ack import clip_problem
 
     rate = 24000
     clean = np.concatenate([tone(0.6), silence(0.1)])
@@ -76,7 +76,7 @@ def test_clip_problem_flags_sound_after_pause():
 
 
 def test_words_close_accepts_known_confusions_only():
-    from agent_voice2.ack import words_close
+    from argus_voice.ack import words_close
 
     assert words_close("Yeah.", "Ja.")
     assert words_close("Yeah, genau.", "Ja, genau.")

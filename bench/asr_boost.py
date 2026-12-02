@@ -3,7 +3,7 @@
     python bench/asr_boost.py [--sets anna,thorsten,korpus-de,korpus-en] [--beam 4] [--weights 0,2,4]
 
 Misst Wortfehler (gleiche Normalisierung wie der Prüfstand; „app.py“ zählt wie „app punkt py“) und Rechenzeit je
-Äußerung. Die Wortliste ist allgemein (``engine/agent_voice2/vocab.py``) plus die Dateinamen des Testprojekts der
+Äußerung. Die Wortliste ist allgemein (``engine/argus_voice/vocab.py``) plus die Dateinamen des Testprojekts der
 Ende-zu-Ende-Messung, so wie die Engine sie im echten Projekt aus dem Projektordner nähme.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "bench"))
 from pruefstand import norm_words  # noqa: E402
 from orte import MESSDATEN  # noqa: E402
 
-HOME = Path.home() / ".claude" / "agent-voice-v2"
+HOME = Path.home() / ".claude" / "argus-voice"
 
 
 def old_prompts():
@@ -108,7 +108,7 @@ def main() -> None:
     from parakeet_mlx.audio import get_logmel
     from parakeet_mlx.parakeet import Beam, DecodingConfig, Greedy
 
-    from agent_voice2.vocab import booster_for
+    from argus_voice.vocab import booster_for
 
     model = from_pretrained("mlx-community/parakeet-tdt-0.6b-v3", dtype=mx.bfloat16)
     data = sets(args.sets.split(","))

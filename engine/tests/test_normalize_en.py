@@ -1,10 +1,10 @@
-"""Tests für agent_voice2.normalize_en: englische Sätze so ausschreiben, wie ein Amerikaner sie vorliest."""
+"""Tests für argus_voice.normalize_en: englische Sätze so ausschreiben, wie ein Amerikaner sie vorliest."""
 import re
 import time
 
 import pytest
 
-from agent_voice2.normalize_en import cardinal, digits, normalize_en, ordinal, year
+from argus_voice.normalize_en import cardinal, digits, normalize_en, ordinal, year
 
 
 # ------------------------------------------------------------------------------------------------ Zahlwörter

@@ -23,6 +23,6 @@ export type VoiceView = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'agent-voice-2': { view: Shaped<VoiceView> }
+    'argus-voice': { view: Shaped<VoiceView> }
   }
 }

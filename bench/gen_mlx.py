@@ -3,7 +3,7 @@
     python bench/gen_mlx.py --model mlx-community/ZONOS3-Mini --name zonos3 --lang de --voice Liesel_de_F_1 \
         [--kw temperature=0.75] [--interval 0.0667] [--ref-audio x.wav] [--ids k01,e01]
 
-Schreibt ``~/.claude/agent-voice-v2/kandidaten/<name>-<sprache>-<stimme>/<id>.wav`` in der Abtastrate des Modells und
+Schreibt ``~/.claude/argus-voice/kandidaten/<name>-<sprache>-<stimme>/<id>.wav`` in der Abtastrate des Modells und
 ``zeiten.json``: erstes Audiostück (ms nach Aufruf), erster hörbarer Ton (Stille am Anfang übersprungen),
 Echtzeitfaktor (Rechenzeit / Tondauer).
 """

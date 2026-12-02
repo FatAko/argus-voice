@@ -1,7 +1,7 @@
 """Stimmwahl beim Start: Fehlt Phonon Deutsch, spricht nie das englische Modell Deutsch (ohne Modelle, mit Ersatz)."""
 import argparse
 
-import agent_voice2.__main__ as m
+import argus_voice.__main__ as m
 
 
 class FakeVoice:
@@ -16,8 +16,8 @@ def args(**kw):
 
 
 def patch(monkeypatch, cached):
-    import agent_voice2.voice as v
-    import agent_voice2.zonos_voice as z
+    import argus_voice.voice as v
+    import argus_voice.zonos_voice as z
 
     monkeypatch.setattr(m, "_model_cached", lambda model: cached(model))
     monkeypatch.setattr(v, "PhononVoice", lambda specs, **k: FakeVoice(("phonon", [s.lang for s in specs])))

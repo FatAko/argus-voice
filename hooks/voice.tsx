@@ -1,5 +1,5 @@
 /**
- * agent-voice-2: Sprachmodus für Claude Code, zweisprachig (Deutsch und Englisch).
+ * argus-voice: Sprachmodus für Claude Code, zweisprachig (Deutsch und Englisch).
  *
  *   Mikrofon ─► Engine (Silero VAD, Smart Turn, Parakeet) ─► Äußerung ─► $.prompt.submit ─► Claude (/model)
  *   Lautsprecher ◄─ Engine (Stimme) ◄─ Text-Deltas ◄─ turn.step (die Antwort, während sie entsteht)
@@ -21,11 +21,11 @@ type EngineEvent = { type: string; [key: string]: unknown }
 type Outgoing = { path: string; body: Record<string, unknown> }
 type Lang = 'de' | 'en'
 
-const COMMAND = 'agent-voice-2'
+const COMMAND = 'argus-voice'
 const VIEW0: VoiceView = {
   status: 'off', heard: '', last: '', lang: '', latencyMs: null, firstSoundMs: null, level: 0, message: '', engine: '',
 }
-const view = atom({ plugin: 'agent-voice-2', key: 'view' } as const, VIEW0, { shape: 'view-1' })
+const view = atom({ plugin: 'argus-voice', key: 'view' } as const, VIEW0, { shape: 'view-1' })
 
 // ------------------------------------------------------------------------------ Texte für Claude und die Stimme
 const RULES = [
@@ -163,8 +163,8 @@ function engineDir($: Dollar) {
 /** Die Python-Umgebung liegt außerhalb des Plugins (Claude Code kopiert Plugins ohne symbolische Links in seinen Cache). */
 async function homeDir($: Dollar) {
   const home = (await $.env.get('HOME')) ?? ''
-  const own = await $.env.get('AGENT_VOICE2_HOME')
-  return own ? own.replace(/^~(?=\/|$)/, home) : `${home}/.claude/agent-voice-v2`
+  const own = await $.env.get('ARGUS_VOICE_HOME')
+  return own ? own.replace(/^~(?=\/|$)/, home) : `${home}/.claude/argus-voice`
 }
 
 async function exists($: Dollar, path: string) {
@@ -180,16 +180,16 @@ async function start($: Dollar): Promise<string> {
   if (S.active) return 'Der Sprachmodus läuft schon.'
   const py = `${await homeDir($)}/venv/bin/python`
   if (!(await exists($, py))) {
-    await setView($, { status: 'setup', message: 'Einrichtung fehlt: /agent-voice-2 setup' })
-    return 'Die Sprach-Engine ist noch nicht eingerichtet. Einmalig `/agent-voice-2 setup` ausführen.'
+    await setView($, { status: 'setup', message: 'Einrichtung fehlt: /argus-voice setup' })
+    return 'Die Sprach-Engine ist noch nicht eingerichtet. Einmalig `/argus-voice setup` ausführen.'
   }
   S.active = true
   S.ready = false
   S.outbox.length = 0
   S.lang = opt('language', 'de') === 'en' ? 'en' : 'de'
-  S.sock = `/tmp/agent-voice-2-${Math.random().toString(36).slice(2, 10)}/engine.sock`
+  S.sock = `/tmp/argus-voice-${Math.random().toString(36).slice(2, 10)}/engine.sock`
   await setView($, { ...VIEW0, status: 'loading', message: 'Modelle werden geladen …' })
-  const argv = [py, '-m', 'agent_voice2', 'serve', '--socket', S.sock, '--lang', S.lang]
+  const argv = [py, '-m', 'argus_voice', 'serve', '--socket', S.sock, '--lang', S.lang]
   for (const [key, flag] of [['voice_de', '--voice-de'], ['voice_en', '--voice-en'], ['input', '--input'], ['output', '--output']] as const) {
     if (opt(key, '')) argv.push(flag, opt(key, ''))
   }
@@ -200,7 +200,7 @@ async function start($: Dollar): Promise<string> {
   const project = await $.session.root().catch(() => '')
   if (project) argv.push('--project', project)
   // Messläufe (bench/bench_claude.py): Audio einspeisen statt Mikrofon, Lautsprecher stumm
-  if ((await $.env.get('AGENT_VOICE2_INJECT')) === '1') argv.push('--inject', '--mute-output')
+  if ((await $.env.get('ARGUS_VOICE_INJECT')) === '1') argv.push('--inject', '--mute-output')
   void runEngine($, argv).catch(() => {})
   return 'Sprachmodus startet …'
 }
@@ -234,7 +234,7 @@ async function runEngine($: Dollar, argv: string[]) {
     if (unexpected) {
       const v = await read($, view)
       if (v.status !== 'error') {
-        await setView($, { status: 'error', level: 0, heard: '', message: 'Die Sprach-Engine wurde beendet. /agent-voice-2 startet sie neu.' })
+        await setView($, { status: 'error', level: 0, heard: '', message: 'Die Sprach-Engine wurde beendet. /argus-voice startet sie neu.' })
       }
     }
   }
@@ -250,7 +250,7 @@ async function handleLine($: Dollar, line: string) {
   try {
     await onEvent($, ev)
   } catch (err) {
-    $.ui.log(`agent-voice-2: Ereignis ${ev.type}: ${String(err)}`, { to: 'debug' })
+    $.ui.log(`argus-voice: Ereignis ${ev.type}: ${String(err)}`, { to: 'debug' })
   }
 }
 
@@ -369,7 +369,7 @@ async function onEvent($: Dollar, ev: EngineEvent) {
       return
     }
     case 'metrics':
-      $.ui.log(`agent-voice-2: ${JSON.stringify(ev)}`, { to: 'debug' })
+      $.ui.log(`argus-voice: ${JSON.stringify(ev)}`, { to: 'debug' })
       return
     case 'error': {
       const text = String(ev.text ?? 'Fehler')
@@ -377,7 +377,7 @@ async function onEvent($: Dollar, ev: EngineEvent) {
         await setView($, { status: 'error', message: text })
         $.ui.toast(`Sprachmodus: ${text}`)
       } else {
-        $.ui.log(`agent-voice-2: ${text}`, { to: 'debug' })
+        $.ui.log(`argus-voice: ${text}`, { to: 'debug' })
       }
       return
     }
@@ -472,7 +472,7 @@ async function setup($: Dollar): Promise<string> {
   }
   await setView($, { message: 'Modelle werden geladen …' })
   let last = ''
-  const argv = [`${home}/venv/bin/python`, '-m', 'agent_voice2', 'setup']
+  const argv = [`${home}/venv/bin/python`, '-m', 'argus_voice', 'setup']
   for (const [key, flag] of [['voice_de', '--voice-de'], ['voice_en', '--voice-en'], ['backend', '--backend']] as const) {
     if (opt(key, '')) argv.push(flag, opt(key, ''))
   }
@@ -498,7 +498,7 @@ async function setup($: Dollar): Promise<string> {
     code = 1
   }
   await setView($, { status: code === 0 ? 'off' : 'error', message: code === 0 ? '' : 'Modelle konnten nicht geladen werden' })
-  return code === 0 ? 'Einrichtung fertig. Mit `/agent-voice-2` den Sprachmodus einschalten.' : `Einrichtung fehlgeschlagen. Letzte Meldung: ${last}`
+  return code === 0 ? 'Einrichtung fertig. Mit `/argus-voice` den Sprachmodus einschalten.' : `Einrichtung fehlgeschlagen. Letzte Meldung: ${last}`
 }
 
 async function status($: Dollar): Promise<string> {
@@ -574,7 +574,7 @@ export const register: Register = (on, options) => {
     if (arg === 'status') return { text: await status($) }
     if (arg === 'stumm' || arg === 'mute') {
       send($, '/mute', { muted: true })
-      return { text: 'Mikrofon stumm. Mit `/agent-voice-2 laut` wieder an.' }
+      return { text: 'Mikrofon stumm. Mit `/argus-voice laut` wieder an.' }
     }
     if (arg === 'laut' || arg === 'unmute') {
       send($, '/mute', { muted: false })
@@ -586,7 +586,7 @@ export const register: Register = (on, options) => {
     }
     if (['aus', 'off', 'stop', 'stopp'].includes(arg) || (arg === '' && S.active)) return { text: await stop($) }
     if (['an', 'on', 'start', 'ein'].includes(arg) || arg === '') return { text: await start($) }
-    return { text: 'Unbekannt. Möglich: `/agent-voice-2` (an/aus), `setup`, `status`, `stumm`, `laut`, `still`.' }
+    return { text: 'Unbekannt. Möglich: `/argus-voice` (an/aus), `setup`, `status`, `stumm`, `laut`, `still`.' }
   })
 
   // Nach einer Kompaktierung stehen die Regeln vielleicht nicht mehr im Verlauf: neu einfügen

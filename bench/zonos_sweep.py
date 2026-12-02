@@ -3,7 +3,7 @@ Startmarke ja/nein, Temperatur. Je Variante die Testsätze erzeugen; gemessen wi
 
     python bench/zonos_sweep.py --lang de --configs liesel:never:0.75 eva:never:0.75 …
 
-Stimme: Name einer mitgelieferten Stimme oder Name einer Datei in ~/.claude/agent-voice-v2/stimmen/<sprache>_*_<name>.wav.
+Stimme: Name einer mitgelieferten Stimme oder Name einer Datei in ~/.claude/argus-voice/stimmen/<sprache>_*_<name>.wav.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from orte import MESSDATEN
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "engine"))
-STIMMEN = Path.home() / ".claude" / "agent-voice-v2" / "stimmen"
+STIMMEN = Path.home() / ".claude" / "argus-voice" / "stimmen"
 
 
 def resolve(lang: str, name: str) -> str:
@@ -35,8 +35,8 @@ def main() -> None:
     ap.add_argument("--corpus", default="saetze")
     args = ap.parse_args()
 
-    from agent_voice2.speech import normalize
-    from agent_voice2.zonos_voice import ZonosVoice
+    from argus_voice.speech import normalize
+    from argus_voice.zonos_voice import ZonosVoice
 
     corpus = json.loads((ROOT / "bench" / "corpus" / f"{args.corpus}.json").read_text(encoding="utf-8"))["saetze"]
     voice = None

@@ -1,7 +1,7 @@
 # Stimme: Auswahl, Messungen, Entscheidung
 
 Rohdaten (lokal, nicht im Repository, weil Claude Code ein installiertes Plugin vollständig kopiert):
-`~/.claude/agent-voice-v2/kandidaten*/*/messung.json`, `akzent.json`, `zeiten.json`. Gesamtübersicht aller gemessenen Systeme:
+`~/.claude/argus-voice/kandidaten*/*/messung.json`, `akzent.json`, `zeiten.json`. Gesamtübersicht aller gemessenen Systeme:
 [pruefstand.md](pruefstand.md) (erzeugt von `bench/bericht.py`). Recherche mit Quellen: [recherche-tts.md](recherche-tts.md).
 Hörproben: `samples/vergleich/` (gleiche Sätze, alt gegen neu), `samples/neu/` (ganze Antworten durch die Engine) und
 der [Blind-Hörtest](https://claude.ai/artifact/JdeehM8hNFzJNrEuHGs82C).
@@ -99,7 +99,7 @@ Phonon-Zeiten auf der CPU gemessen; in der Engine läuft Phonon auf der GPU (Met
 ## Was ich an ZONOS3 geändert habe
 
 Die mlx-community-Fassung von ZONOS3-Mini klang schon gut, war aber so nicht brauchbar: vor jedem Satz 0,3–0,8 s
-Stille und nach kurzen Sätzen oft erfundene Silben (CER 20,5 %). Geändert (alles in `engine/agent_voice2/zonos_voice.py`,
+Stille und nach kurzen Sätzen oft erfundene Silben (CER 20,5 %). Geändert (alles in `engine/argus_voice/zonos_voice.py`,
 ohne die Bibliothek anzufassen):
 
 1. **Startmarke nachgerüstet.** Zyphra hat 143 zusätzliche Text-Zeilen nachtrainiert (Startmarke U+E002, Pausen-
@@ -130,7 +130,7 @@ ohne die Bibliothek anzufassen):
    halben Sekunde Stille ein „espier“), nicht in der Stimme selbst: allein gerechnet 0 von 40 Takes mit solchen Lauten.
 8. **Früher Stopp.** ZONOS3 rechnet nach dem letzten Wort oft noch ein bis zwei Sekunden Stille, bevor es selbst
    aufhört. Die Stille fiel beim Abspielen zwar weg, die Rechenzeit aber nicht: In einer Werkzeugrunde wartete Claudes
-   erster Satz deshalb 0,6–1,7 s in der Warteschlange (Zeitprotokoll je Satz, `AV2_TIMING_LOG`). Jetzt endet die
+   erster Satz deshalb 0,6–1,7 s in der Warteschlange (Zeitprotokoll je Satz, `ARGUS_VOICE_TIMING_LOG`). Jetzt endet die
    Erzeugung, sobald der Satz im Wesentlichen gesprochen ist und 0,45 s Stille folgen, bei kurzen Sätzen (unter
    1,5 s erwartet) schon nach 0,22 s, denn dort kommt das Angehängte oft nach 0,25–0,4 s Pause („Ich höre. … alle“,
    „Gern. … as“). Im Vergleich über 28 Sätze (Startmarke): Rechenzeit −7 %, Wortfehler 6,5 % → 2,4 %. Bei

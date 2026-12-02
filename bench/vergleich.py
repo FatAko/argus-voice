@@ -31,7 +31,7 @@ def main() -> None:
     ap.add_argument("--neu", required=True)
     ap.add_argument("--alt", action="append", default=[], help="Name=Pfad zu runden.jsonl des Vorgängers")
     args = ap.parse_args()
-    runs = [("agent-voice-2", rows(Path(args.neu)))]
+    runs = [("argus-voice", rows(Path(args.neu)))]
     for spec in args.alt:
         name, path = spec.split("=", 1)
         runs.append((name, rows(Path(path).expanduser())))

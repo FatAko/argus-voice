@@ -3,14 +3,14 @@
 Der Mod (`hooks/voice.tsx`, läuft in Claude Code) startet die Engine (`engine/`, Python) als Kindprozess:
 
 ```
-~/.claude/agent-voice-v2/venv/bin/python -m agent_voice2 serve --socket /tmp/agent-voice-2-<id>/engine.sock
+~/.claude/argus-voice/venv/bin/python -m argus_voice serve --socket /tmp/argus-voice-<id>/engine.sock
     [--lang de|en] [--backend mixed|zonos|phonon] [--voice-de NAME] [--voice-en NAME] [--input NAME] [--output NAME]
     [--project ORDNER] [--aec auto|on|off] [--no-ack] [--no-greeting] [--inject] [--mute-output] [--echo-sim GAIN DELAY]
     [--asr-beam N] [--asr-boost GEWICHT] [--tts-device metal|cpu]
 ```
 
-- Arbeitsordner und `PYTHONPATH`: `<plugin>/engine`. Die Umgebung (`~/.claude/agent-voice-v2/venv`, mit
-  `AGENT_VOICE2_HOME` verlegbar) liegt außerhalb des Plugins, weil Claude Code Plugins ohne symbolische Links in
+- Arbeitsordner und `PYTHONPATH`: `<plugin>/engine`. Die Umgebung (`~/.claude/argus-voice/venv`, mit
+  `ARGUS_VOICE_HOME` verlegbar) liegt außerhalb des Plugins, weil Claude Code Plugins ohne symbolische Links in
   seinen Cache kopiert.
 - `--project`: der Projektordner der Sitzung (vom Mod). Seine Dateinamen bevorzugt die Erkennung, wenn die
   Wortverstärkung an ist (`--asr-beam 4 --asr-boost 2`; Standard aus, siehe README).

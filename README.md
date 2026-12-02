@@ -1,4 +1,4 @@
-# agent-voice-2
+# argus-voice
 
 > **Standardstimmen seit 19.11.2026:** Deutsch spricht der **Butler** (Qwen3-TTS 0.6B über MLX, `voice_de: butler`, Aufnahme `engine/models/butler.wav`; erster Ton 0,13–0,14 s auf einem M1 Pro), Englisch ebenfalls der **Butler** (eine Stimme für beide Sprachen; Spencer/Phonon per `voice_en: Spencer`). Die Tabellen unten beschreiben die frühere Auswahl (Liesel/Hadley); beide bleiben per `voice_de: liesel` / `voice_en: Hadley` wählbar.
 
@@ -15,7 +15,7 @@ lokal auf dem Mac (Apple Silicon):
 Audio verlässt den Rechner nie; zu Claude geht nur der erkannte Text.
 
 ```
-/agent-voice-2          Sprachmodus an oder aus
+/argus-voice          Sprachmodus an oder aus
 ```
 
 Nachfolger von [`agent-voice`](../agent-voice). Was besser ist und was nicht, steht unter
@@ -29,17 +29,17 @@ meist schon im Hugging-Face-Cache; ZONOS3 1,3 GB; Phonon mit Stimmen 0,13 GB; Py
 werden also rund 2,2 GB. Das Terminal braucht die Mikrofon-Berechtigung.
 
 ```bash
-claude plugin marketplace add ~/dev/agent-voice-v2
-claude plugin install agent-voice-2@agent-voice-2
+claude plugin marketplace add ~/dev/argus-voice
+claude plugin install argus-voice@argus-voice
 ```
 
 Dann in Claude Code, einmalig:
 
 ```
-/agent-voice-2 setup
+/argus-voice setup
 ```
 
-Das richtet die Python-Umgebung unter `~/.claude/agent-voice-v2/venv` ein (außerhalb des Plugins: Claude Code kopiert
+Das richtet die Python-Umgebung unter `~/.claude/argus-voice/venv` ein (außerhalb des Plugins: Claude Code kopiert
 Plugins ohne symbolische Links in seinen Cache), lädt die Modelle und rechnet einmalig einen Vorrat an geprüften Sätzen:
 Quittungen, häufige Kurzsätze und Werkzeug-Ansagen, je dreimal gesprochen und von Parakeet nachgehört (einige Minuten).
 Danach startet der Sprachmodus in wenigen Sekunden.
@@ -57,15 +57,15 @@ Einfach lossprechen, auf Deutsch oder Englisch. Über dem Prompt steht eine Stat
 
 | Was | Wie |
 |---|---|
-| Sprachmodus an / aus | `/agent-voice-2` (oder `aus`), Taste `aus` in der Statuszeile |
+| Sprachmodus an / aus | `/argus-voice` (oder `aus`), Taste `aus` in der Statuszeile |
 | Sprache wechseln | einfach in der anderen Sprache weitersprechen |
 | Claude unterbrechen | reinreden; „Stopp“, „Warte mal“, „Das reicht“, „Stop“, „Wait“, „Hold on“, „Never mind“ halten an, ohne eine neue Frage zu stellen |
-| Lange Antwort beenden | `/agent-voice-2 still` oder die Taste `still`; Esc bricht den Turn wie gewohnt ab |
-| Mikrofon stumm | `/agent-voice-2 stumm` / `laut` oder die Taste in der Statuszeile |
+| Lange Antwort beenden | `/argus-voice still` oder die Taste `still`; Esc bricht den Turn wie gewohnt ab |
+| Mikrofon stumm | `/argus-voice stumm` / `laut` oder die Taste in der Statuszeile |
 | Etwas sagen, während Claude arbeitet | einfach sprechen: Claude bekommt es beim nächsten Schritt nachgereicht |
-| Zustand und Messwerte | `/agent-voice-2 status` |
+| Zustand und Messwerte | `/argus-voice status` |
 
-Einstellungen mit `/plugin configure agent-voice-2`: `language` (Startsprache für Begrüßung und Ansagen),
+Einstellungen mit `/plugin configure argus-voice`: `language` (Startsprache für Begrüßung und Ansagen),
 `backend` (`mixed` = Deutsch ZONOS3, Englisch Phonon, Standard; `zonos`; `phonon`, das für Deutsch Phonon 40M
 braucht und ohne es auf ZONOS3 ausweicht), `voice_de`, `voice_en`, `effort`, `acknowledge`, `greeting`, `input`,
 `output`.
@@ -79,7 +79,7 @@ Voreingestellt sind die in den Messungen besten Stimmen, beide weiblich. Männli
 |---|---|---|---|---|
 | Deutsch | **Liesel** (weiblich, Standard) | `voice_de: liesel` | 4,04 | kleinster Akzentabstand aller Kandidaten (0,153) |
 | Deutsch | Wolfgang (männlich) | `voice_de: wolfgang` | 3,50 | ebenso muttersprachlich (0,155), klingt weniger natürlich |
-| Deutsch | Thorsten (männlich, aus freien Aufnahmen geklont) | `voice_de: ~/.claude/agent-voice-v2/stimmen/de_M_thorsten.wav` | 3,75 | Vorlese-Tonfall |
+| Deutsch | Thorsten (männlich, aus freien Aufnahmen geklont) | `voice_de: ~/.claude/argus-voice/stimmen/de_M_thorsten.wav` | 3,75 | Vorlese-Tonfall |
 | Englisch | **Hadley** (weiblich, Standard) | `voice_en: Hadley` | 4,49 | |
 | Englisch | Toby, Easton, Micah, Edwin (männlich) | `voice_en: Toby` usw. | 4,38–4,42 | Toby und Edwin britisch |
 
@@ -146,7 +146,7 @@ Protokoll zwischen Mod und Engine: [docs/PROTOKOLL.md](docs/PROTOKOLL.md). Archi
 
 ## Gegenüber dem Vorgänger
 
-| | agent-voice (Vorgänger) | agent-voice-2 |
+| | agent-voice (Vorgänger) | argus-voice |
 |---|---|---|
 | **Stimme Deutsch** | Pocket TTS `alba` mit englischem Akzent; einzige muttersprachliche Stimme `juergen` | ZONOS3-Mini Liesel, muttersprachlich, 44,1 kHz |
 | Natürlichkeit Deutsch (UTMOS, 24 Sätze) | 3,89 (`alba`), 3,39 (`juergen`) | **4,04** (Folgesätze), 3,89 (erster Satz einer Antwort) |
@@ -173,7 +173,7 @@ Schlechter als beim Vorgänger:
 - **Ende zu Ende gegen das alte README:** Direkte Antworten kamen im Median nach 1982 statt 1593 ms, Werkzeugrunden
   nach 3976 statt 3518 ms. Den größten Teil erklärt Claude: Opus dachte an diesem Abend länger nach (983 gegen 762 ms
   bis zum ersten Text) und Claude Code lieferte den ersten Satz später (479 gegen 398 ms); dazu kommen die rund 95 ms
-  der größeren Stimme. Gegen das alte Plugin am selben Abend war agent-voice-2 schneller (1982 gegen 2524 ms, 3976
+  der größeren Stimme. Gegen das alte Plugin am selben Abend war argus-voice schneller (1982 gegen 2524 ms, 3976
   gegen 4972 ms); der erste Laut kommt in jedem Vergleich früher.
 - **Fachwörter und gesprochene Dateinamen** erkennt Parakeet etwas schlechter als Gemma: Wortfehler bei den 24
   deutschen Testanfragen 14,3 % gegen 11–13 % (gleiche Anfragen, gleiche Auswertung). Parakeet ist vorgegeben; Claude
@@ -203,7 +203,7 @@ den Messdateien. Berichte: [docs/messung-de.md](docs/messung-de.md), [docs/messu
 
 Deutsch:
 
-| Kennzahl (Median) | agent-voice-2 | Vorgänger, README-Lauf 16.11. | Vorgänger, selber Abend |
+| Kennzahl (Median) | argus-voice | Vorgänger, README-Lauf 16.11. | Vorgänger, selber Abend |
 |---|---|---|---|
 | Sprechende bis erster Laut (Quittung, Ansage oder Claude) | 212 ms | 298 ms | 2812 ms |
 | Sprechende bis erster Ton von Claude, direkte Antworten (Runden: 13 / 15 / 14) | 1982 ms | 1593 ms | 2524 ms |
@@ -217,7 +217,7 @@ Deutsch:
 
 Englisch (der Vorgänger hat englisch nur einen Kurztest mit drei Runden):
 
-| Kennzahl (Median) | agent-voice-2 | Vorgänger, Kurztest (3 Runden) |
+| Kennzahl (Median) | argus-voice | Vorgänger, Kurztest (3 Runden) |
 |---|---|---|
 | Sprechende bis erster Laut (Quittung, Ansage oder Claude) | 206 ms | 271 ms |
 | Sprechende bis erster Ton von Claude, direkte Antworten (Runden: 13 / 2) | 1826 ms | 1822 ms |
@@ -229,7 +229,7 @@ Englisch (der Vorgänger hat englisch nur einen Kurztest mit drei Runden):
 | erster Text bis erster Satz, direkte Antworten | 93 ms | 608 ms |
 | erster Satz bis Ton, direkte Antworten | 50 ms | 160 ms |
 
-Ein Zeitprotokoll je Satz (`AV2_TIMING_LOG`) zeigt, wo die Zeit nach Claudes erstem Text bleibt: Claude Code liefert
+Ein Zeitprotokoll je Satz (`ARGUS_VOICE_TIMING_LOG`) zeigt, wo die Zeit nach Claudes erstem Text bleibt: Claude Code liefert
 das erste Textstück früh und den Rest des ersten Satzes oft erst gut eine halbe Sekunde später in einem Schwung; der
 Satz-Zerleger gibt den Satz innerhalb einer Millisekunde nach dessen Ankunft ab. Die Stimme braucht danach mit
 Startmarke 180–230 ms bis zum ersten Ton (Phonon englisch rund 50 ms).
@@ -242,7 +242,7 @@ keinem Lauf richtig erkannt („Abkürzung G“); Claude fragt dann nach.
 
 `bench/selbsttest.py` ohne Claude (Antworten simuliert): [docs/selbsttest.md](docs/selbsttest.md), **19 von 19 Prüfungen bestanden**.
 
-| Prüfung | Vorgänger | agent-voice-2 |
+| Prüfung | Vorgänger | argus-voice |
 |---|---|---|
 | Stille, Rauschen, Tippen, Husten lösen nichts aus | 0 Äußerungen | 0 Äußerungen |
 | Denkpausen 0,9/0,8 s und 1,3/1,2 s, deutsch und englisch („Ich hätte gern … ähm … eine Übersicht …“) | je 1 Äußerung mit dem ganzen Satz | je 1 Äußerung mit dem ganzen Satz |
@@ -300,7 +300,7 @@ Stimmen: 1,5 % deutsch, 3,5 % englisch), je Äußerung in 84–110 ms (Median).
 | Engine im Betrieb (physischer Fußabdruck) | rund 3,0 GB (Spitze beim Start 4,1 GB): Parakeet 1,2 GB, ZONOS3 1,4 GB, Phonon 0,3 GB, Python |
 | Start bis bereit | rund 4 s (Modelle parallel geladen, Vorrat und Pegel von der Platte; Vorgänger rund 7 s) |
 | Modelle auf der Platte | 3,7 GB (Parakeet 2,3 GB, ZONOS3 1,3 GB, Phonon mit Stimmen 0,13 GB) |
-| Python-Umgebung (`~/.claude/agent-voice-v2/venv`) | 0,8 GB |
+| Python-Umgebung (`~/.claude/argus-voice/venv`) | 0,8 GB |
 
 ## Technikwahl und verworfene Alternativen
 
@@ -361,7 +361,7 @@ Dauer etwa zehn Minuten, in einem Projektordner, in dem Claude arbeiten darf.
 
 | Nr. | Schritt | Erwartung | ok? |
 |---|---|---|---|
-| 1 | `/agent-voice-2` | Statuszeile „startet“, nach einigen Sekunden „bereit“ und „Ich höre.“ | |
+| 1 | `/argus-voice` | Statuszeile „startet“, nach einigen Sekunden „bereit“ und „Ich höre.“ | |
 | 2 | „Wie heißt die Hauptstadt von Australien?“ | sofort „Moment.“, nach gut einer Sekunde Canberra | |
 | 3 | „What's the capital of Canada?“ | „One moment.“ und die Antwort auf Englisch, mit englischer Stimme | |
 | 4 | „Wie viele Dateien liegen in diesem Ordner?“ | Quittung, Werkzeug-Ansage, dann die Zahl | |
@@ -371,7 +371,7 @@ Dauer etwa zehn Minuten, in einem Projektordner, in dem Claude arbeiten darf.
 | 8 | Eine lange Erklärung erbitten und mittendrin „Stopp“ sagen | verstummt sofort, keine neue Antwort | |
 | 9 | Eine lange Erklärung erbitten und mittendrin eine andere Frage stellen | verstummt, beantwortet die neue Frage | |
 | 10 | Über Lautsprecher eine lange Antwort anhören, ohne etwas zu sagen | unterbricht sich nicht selbst | |
-| 11 | `/agent-voice-2` | Sprachmodus aus, Statuszeile verschwindet | |
+| 11 | `/argus-voice` | Sprachmodus aus, Statuszeile verschwindet | |
 
 ## Aufbau des Projekts
 
@@ -380,13 +380,13 @@ Dauer etwa zehn Minuten, in einem Projektordner, in dem Claude arbeiten darf.
 | `.claude-plugin/plugin.json`, `marketplace.json` | Plugin-Manifest mit Einstellungen, lokaler Marktplatz |
 | `hooks/voice.tsx`, `hooks/voice.test.tsx` | der Mod und seine Tests (`claude plugin test .`) |
 | `types/index.d.ts` | Typvertrag für den Anzeigezustand |
-| `engine/agent_voice2/engine.py` | die Engine: Ereignisse, Steuer-Socket, Zustände, Messwerte, vorläufig/bestätigt/zurückgezogen |
-| `engine/agent_voice2/listen.py`, `turn.py` | Zuhören, Satzende (beide Sprachen), Reinreden, Echo, Stopp-Wörter |
-| `engine/agent_voice2/asr.py`, `vocab.py`, `vad.py`, `langid.py` | Parakeet (optional mit Wortverstärkung), Silero VAD und Smart Turn (Merkmale ohne `transformers`), Sprache je Satz |
-| `engine/agent_voice2/speech.py`, `voice.py`, `zonos_voice.py`, `ack.py`, `narrate.py` | Sprachausgabe, Stimm-Backends und Weiche je Sprache, Quittungen und Kurzsatz-Vorrat, Werkzeug-Ansagen |
-| `engine/agent_voice2/chunker.py`, `speakable.py`, `normalize_de.py`, `normalize_en.py` | Text im Strom zerlegen, sprechbar machen, ausschreiben |
-| `engine/agent_voice2/audio_io.py` | Mikrofon, Lautsprecher, AEC3, Einspeisen für Messläufe |
-| `engine/tests/` | 1667 Testfälle (`cd engine && ~/.claude/agent-voice-v2/venv/bin/python -m pytest -q`) |
+| `engine/argus_voice/engine.py` | die Engine: Ereignisse, Steuer-Socket, Zustände, Messwerte, vorläufig/bestätigt/zurückgezogen |
+| `engine/argus_voice/listen.py`, `turn.py` | Zuhören, Satzende (beide Sprachen), Reinreden, Echo, Stopp-Wörter |
+| `engine/argus_voice/asr.py`, `vocab.py`, `vad.py`, `langid.py` | Parakeet (optional mit Wortverstärkung), Silero VAD und Smart Turn (Merkmale ohne `transformers`), Sprache je Satz |
+| `engine/argus_voice/speech.py`, `voice.py`, `zonos_voice.py`, `ack.py`, `narrate.py` | Sprachausgabe, Stimm-Backends und Weiche je Sprache, Quittungen und Kurzsatz-Vorrat, Werkzeug-Ansagen |
+| `engine/argus_voice/chunker.py`, `speakable.py`, `normalize_de.py`, `normalize_en.py` | Text im Strom zerlegen, sprechbar machen, ausschreiben |
+| `engine/argus_voice/audio_io.py` | Mikrofon, Lautsprecher, AEC3, Einspeisen für Messläufe |
+| `engine/tests/` | 1667 Testfälle (`cd engine && ~/.claude/argus-voice/venv/bin/python -m pytest -q`) |
 | `bench/` | Hörprüfstand (`pruefstand.py`, `metriken.py`, `akzent.py`, `bericht.py`), Hörtest (`hoertest.py`), Selbsttest, Ende-zu-Ende-Messung (`bench_claude.py`), Vergleich alt/neu (`vergleich.py`), Hörproben ganzer Antworten (`gespraech.py`, `pruefe_hoerproben.py`), Vorrat prüfen (`pruefe_vorrat.py`), Einzelversuche (`asr_boost.py`, `halbsatz.py`, `nachstellen_werkzeug.py`) |
 | `docs/` | Protokoll, Architektur, Stimme, Recherche, Messberichte |
 | `samples/` | Hörproben zum Vergleichen |

@@ -1,7 +1,7 @@
 [project]
-name = "agent-voice2-engine"
+name = "argus-voice-engine"
 version = "0.1.0"
-description = "Sprach-Engine für agent-voice-2: Parakeet hört, Phonon/ZONOS3 spricht, lokal auf Apple Silicon"
+description = "Sprach-Engine für argus-voice: Parakeet hört, Phonon/ZONOS3 spricht, lokal auf Apple Silicon"
 requires-python = ">=3.12,<3.13"
 license = { text = "MIT" }
 dependencies = [

@@ -19,9 +19,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="mixed")
     args = ap.parse_args()
-    from agent_voice2.__main__ import build_voice, state_dir
-    from agent_voice2.ack import Acknowledger, clip_problem
-    from agent_voice2.asr import ParakeetASR
+    from argus_voice.__main__ import build_voice, state_dir
+    from argus_voice.ack import Acknowledger, clip_problem
+    from argus_voice.asr import ParakeetASR
 
     ns = argparse.Namespace(backend=args.backend, voice_de=None, voice_en=None, model_de=None, model_en=None,
                             tts_device="metal")

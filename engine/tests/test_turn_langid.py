@@ -1,8 +1,8 @@
 """Satzende-Regeln, Stopp-Befehle und Sprache je Satz: beide Sprachen zugleich, ohne Einstellung."""
 import pytest
 
-from agent_voice2.langid import detect
-from agent_voice2.turn import TurnRules, decide, is_short_answer, is_stop_command, sounds_like_stop
+from argus_voice.langid import detect
+from argus_voice.turn import TurnRules, decide, is_short_answer, is_stop_command, sounds_like_stop
 
 R = TurnRules()
 

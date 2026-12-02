@@ -9,7 +9,7 @@ import random
 
 import pytest
 
-from agent_voice2.chunker import SentenceChunker
+from argus_voice.chunker import SentenceChunker
 
 
 def feed_all(text, **kw):

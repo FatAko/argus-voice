@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from agent_voice2.speakable import CodeFenceFilter, speakable
+from argus_voice.speakable import CodeFenceFilter, speakable
 
 
 # ---------------------------------------------------------------------------------------------------------------

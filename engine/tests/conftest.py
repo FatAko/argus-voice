@@ -1,4 +1,4 @@
-"""Tests importieren das Paket ``agent_voice2`` direkt aus dem Ordner ``engine``."""
+"""Tests importieren das Paket ``argus_voice`` direkt aus dem Ordner ``engine``."""
 import os
 import sys
 

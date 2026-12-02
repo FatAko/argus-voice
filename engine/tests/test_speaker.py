@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from agent_voice2.speech import Speaker
+from argus_voice.speech import Speaker
 
 RATE = 24000
 

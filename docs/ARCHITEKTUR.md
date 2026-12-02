@@ -44,6 +44,6 @@ Mikrofon ─► AEC3 (livekit) ─► Silero VAD ─► Parakeet TDT v3 (spekula
   Konfidenzintervallen ([STIMME.md](STIMME.md), [pruefstand.md](pruefstand.md)).
 - `bench/selbsttest.py`: Geräusche, Denkpausen, Weitersprechen, Satzende-Latenz, Reinreden, Echo ([selbsttest.md](selbsttest.md)).
 - `bench/bench_claude.py`: Ende zu Ende mit `claude -p` und eingespeistem Audio, dieselben 24 Anfragen wie beim
-  Vorgänger; `AV2_TIMING_LOG` schreibt je Satz Wartezeit, erstes Audiostück und Pufferstand mit.
+  Vorgänger; `ARGUS_VOICE_TIMING_LOG` schreibt je Satz Wartezeit, erstes Audiostück und Pufferstand mit.
 - `bench/asr_boost.py`, `halbsatz.py`, `nachstellen_werkzeug.py`, `gespraech.py`: Einzelversuche (Wortverstärkung,
   Halbsätze, Werkzeugrunde, Hörproben ganzer Antworten).

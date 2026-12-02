@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from engine_driver import Engine, call  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-CLIPS = Path.home() / ".claude" / "agent-voice-v2" / "testsaetze"
+CLIPS = Path.home() / ".claude" / "argus-voice" / "testsaetze"
 LONG = {
     "de": ("Köln hat eine Menge zu bieten. Der Dom ist natürlich das Wahrzeichen und lohnt sich auch von innen. "
            "Danach kannst du am Rhein entlang spazieren und in der Altstadt ein Kölsch trinken. "

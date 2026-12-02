@@ -112,9 +112,9 @@ def main() -> None:
     ap.add_argument("--backend", default="mixed")
     ap.add_argument("--out", default=str(ROOT / "samples" / "neu"))
     args = ap.parse_args()
-    from agent_voice2.__main__ import build_voice, state_dir
-    from agent_voice2.ack import Acknowledger
-    from agent_voice2.speech import Speaker
+    from argus_voice.__main__ import build_voice, state_dir
+    from argus_voice.ack import Acknowledger
+    from argus_voice.speech import Speaker
 
     ns = argparse.Namespace(backend=args.backend, voice_de=None, voice_en=None, model_de=None, model_en=None,
                             tts_device="metal")

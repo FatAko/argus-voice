@@ -1,6 +1,6 @@
 {
-  "name": "agent-voice-2",
+  "name": "argus-voice",
   "owner": { "name": "Fatih Akoglan" },
-  "plugins": [ { "name": "agent-voice-2", "source": "./", "description": "Zweisprachiger Sprachmodus für Claude Code: Parakeet hört, eine lokale Stimme spricht" } ],
+  "plugins": [ { "name": "argus-voice", "source": "./", "description": "Zweisprachiger Sprachmodus für Claude Code: Parakeet hört, eine lokale Stimme spricht" } ],
   "description": "Sprachmodus für Claude Code: Deutsch und Englisch, lokal auf dem Mac"
 }

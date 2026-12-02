@@ -54,10 +54,10 @@ def main() -> None:
     args = ap.parse_args()
     import soxr
 
-    from agent_voice2.__main__ import build_voice
-    from agent_voice2.asr import ParakeetASR
-    from agent_voice2.speech import normalize
-    from agent_voice2.turn import words_of
+    from argus_voice.__main__ import build_voice
+    from argus_voice.asr import ParakeetASR
+    from argus_voice.speech import normalize
+    from argus_voice.turn import words_of
 
     ns = argparse.Namespace(backend=args.backend, voice_de=None, voice_en=None, model_de=None, model_en=None,
                             tts_device="metal")

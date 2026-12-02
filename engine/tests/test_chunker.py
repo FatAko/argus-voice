@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from agent_voice2.chunker import SentenceChunker, count_words
+from argus_voice.chunker import SentenceChunker, count_words
 
 
 def feed_all(text, **kw):

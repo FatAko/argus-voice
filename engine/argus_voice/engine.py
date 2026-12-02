@@ -34,7 +34,7 @@ def wall_ms(mono: float | None) -> int | None:
 
 
 def log(msg: str) -> None:
-    print(f"[agent-voice-2] {msg}", file=sys.stderr, flush=True)
+    print(f"[argus-voice] {msg}", file=sys.stderr, flush=True)
 
 
 class Events:

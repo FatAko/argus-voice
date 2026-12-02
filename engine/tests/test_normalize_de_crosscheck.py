@@ -1,4 +1,4 @@
-"""Gegenprobe für agent_voice2.normalize_de: neue, knifflige Fälle, unabhängig von den Tests des Erbauers.
+"""Gegenprobe für argus_voice.normalize_de: neue, knifflige Fälle, unabhängig von den Tests des Erbauers.
 
 Quellen: die Aufgabe (Zahlen in Sätzen, Satzzeichen direkt an Zahlen, mehrere Zahlen in einem Satz) und die Tests
 des alten Projekts (agent-voice: test_normalize.py, test_english.py, test_chunker.py, test_speakable.py), auf die
@@ -18,7 +18,7 @@ import time
 
 import pytest
 
-from agent_voice2.normalize_de import normalize_de
+from argus_voice.normalize_de import normalize_de
 
 # ---------------------------------------------------------------- Behobene Fehler
 

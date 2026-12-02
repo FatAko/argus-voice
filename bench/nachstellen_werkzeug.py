@@ -76,9 +76,9 @@ def main() -> None:
     ap.add_argument("--pause", type=float, default=1.5)
     ap.add_argument("--rounds", type=int, default=3)
     args = ap.parse_args()
-    from agent_voice2.__main__ import build_voice, state_dir
-    from agent_voice2.ack import Acknowledger
-    from agent_voice2.speech import Speaker
+    from argus_voice.__main__ import build_voice, state_dir
+    from argus_voice.ack import Acknowledger
+    from argus_voice.speech import Speaker
 
     ns = argparse.Namespace(backend=args.backend, voice_de=None, voice_en=None, model_de=None, model_en=None,
                             tts_device="metal")

@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE = ROOT / "engine"
-PY = Path.home() / ".claude" / "agent-voice-v2" / "venv" / "bin" / "python"
+PY = Path.home() / ".claude" / "argus-voice" / "venv" / "bin" / "python"
 
 
 class UnixHTTP(http.client.HTTPConnection):
@@ -42,9 +42,9 @@ def call(sock: str, path: str, body: dict | None = None) -> dict:
 
 class Engine:
     def __init__(self, *flags: str, log_path: Path | None = None):
-        self.sock = os.path.join(tempfile.mkdtemp(prefix="av2-"), "engine.sock")
-        cmd = [str(PY), "-m", "agent_voice2", "serve", "--socket", self.sock, "--inject", *flags]
-        log_path = log_path or (Path(os.environ["AV2_ENGINE_LOG"]) if os.environ.get("AV2_ENGINE_LOG") else None)
+        self.sock = os.path.join(tempfile.mkdtemp(prefix="argus-voice-"), "engine.sock")
+        cmd = [str(PY), "-m", "argus_voice", "serve", "--socket", self.sock, "--inject", *flags]
+        log_path = log_path or (Path(os.environ["ARGUS_VOICE_ENGINE_LOG"]) if os.environ.get("ARGUS_VOICE_ENGINE_LOG") else None)
         err = open(log_path, "a") if log_path else subprocess.DEVNULL
         self.proc = subprocess.Popen(cmd, cwd=ENGINE, stdout=subprocess.PIPE, stderr=err, text=True, bufsize=1,
                                      env={**os.environ, "PYTHONPATH": str(ENGINE)})
@@ -121,8 +121,8 @@ class Engine:
 
 
 if __name__ == "__main__":  # Rauchtest
-    clips = Path.home() / ".claude" / "agent-voice-v2" / "testsaetze"
-    eng = Engine(*sys.argv[1:], "--mute-output", "--no-greeting", log_path=Path("/tmp/av2-engine.log"))
+    clips = Path.home() / ".claude" / "argus-voice" / "testsaetze"
+    eng = Engine(*sys.argv[1:], "--mute-output", "--no-greeting", log_path=Path("/tmp/argus-voice-engine.log"))
     print("ready:", {k: v for k, v in eng.ready.items() if k != "_t"})
     for lang, name, answer in (("de", "real", "In Tokio ist es gerade kurz nach drei Uhr morgens. Brauchst du sonst noch etwas?"),
                                ("en", "real", "In Tokyo it is just after three in the morning. Anything else you need?")):

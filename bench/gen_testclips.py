@@ -9,7 +9,7 @@ import numpy as np
 import soundfile as sf
 import soxr
 
-OUT = Path.home() / ".claude" / "agent-voice-v2" / "testsaetze"
+OUT = Path.home() / ".claude" / "argus-voice" / "testsaetze"
 CLIPS = {
     "de": {"real": "Wie spät ist es gerade in Tokio?", "gern": "Ich hätte gern", "aehm": "ähm",
            "uebersicht": "eine Übersicht über meine Termine am Montag.",

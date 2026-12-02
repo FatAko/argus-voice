@@ -4,7 +4,7 @@ Läuft mit der Python-Umgebung des alten Plugins (dort ist pocket_tts installier
 
     ~/.claude/agent-voice/venv/bin/python bench/gen_pocket_baseline.py --lang de --voice alba
 
-Schreibt ``~/.claude/agent-voice-v2/kandidaten/pocket-<sprache>-<stimme>/<id>.wav`` (24 kHz) und ``zeiten.json`` (erster Ton, Echtzeitfaktor).
+Schreibt ``~/.claude/argus-voice/kandidaten/pocket-<sprache>-<stimme>/<id>.wav`` (24 kHz) und ``zeiten.json`` (erster Ton, Echtzeitfaktor).
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """Hörprüfstand: misst Sprachausgabe-Kandidaten objektiv, Satz für Satz, gegen dieselben Testsätze.
 
-    python bench/pruefstand.py ~/.claude/agent-voice-v2/kandidaten/<system> [...] --lang de [--metrics wer,prosodie,signal]
+    python bench/pruefstand.py ~/.claude/argus-voice/kandidaten/<system> [...] --lang de [--metrics wer,prosodie,signal]
 
 Jedes Verzeichnis enthält ``<id>.wav`` zu den Sätzen aus ``bench/corpus/saetze.json`` (Sprache ``--lang``).
 Ergebnisse je System: ``<verzeichnis>/messung.json`` (je Satz und zusammengefasst). Eine Übersicht über alle

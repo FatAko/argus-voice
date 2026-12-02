@@ -1,6 +1,6 @@
 """Übersicht über alle gemessenen Systeme: Mittelwerte je System mit 95-%-Bootstrap-Konfidenzintervall.
 
-    python bench/bericht.py [--dir ~/.claude/agent-voice-v2/kandidaten] [--out docs/pruefstand.md]
+    python bench/bericht.py [--dir ~/.claude/argus-voice/kandidaten] [--out docs/pruefstand.md]
 
 Liest ``messung.json`` (Prüfstand) und ``zeiten.json`` (Erzeugung) aus jedem Unterordner ``<system>-<sprache>-<stimme>``.
 """

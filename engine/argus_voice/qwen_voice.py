@@ -29,7 +29,7 @@ def qwen_ref(spec: str | None, state_dir: Path | None) -> Path | None:
     if s.lower().startswith("qwen:"):
         return Path(s[5:]).expanduser()
     if s.lower() == "butler":  # eigene Fassung im Datenordner, sonst die mitgelieferte
-        base = state_dir.parent if state_dir else Path.home() / ".claude" / "agent-voice-v2"
+        base = state_dir.parent if state_dir else Path.home() / ".claude" / "argus-voice"
         own = base / "stimmen" / "butler.wav"
         return own if own.exists() else BUNDLED_BUTLER
     return None

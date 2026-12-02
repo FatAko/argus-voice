@@ -1,6 +1,6 @@
 """Akzentmaß: Wie nah ist die Aussprache einer Stimme an einem Muttersprachler, der denselben Satz spricht?
 
-    python bench/akzent.py ~/.claude/agent-voice-v2/kandidaten-thorsten/<system> [...] [--ref samples/referenz/thorsten-de] [--layers 8,12,16]
+    python bench/akzent.py ~/.claude/argus-voice/kandidaten-thorsten/<system> [...] [--ref samples/referenz/thorsten-de] [--layers 8,12,16]
 
 Methode nach Bartelds et al. (2022, „Neural representations for modeling variation in speech“): Beide Aufnahmen
 desselben Satzes laufen durch ein mehrsprachiges Spracherkennungsnetz (hier Parakeets FastConformer-Encoder, der

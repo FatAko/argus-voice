@@ -70,8 +70,8 @@ class Session:
 
 CLIP_KINDS = ("ack", "notice", "say")  # kurze Einwürfe der Engine: darüber hinwegzureden unterbricht Claude nicht
 
-# Zeitprotokoll je Satz (nur für Messläufe): AV2_TIMING_LOG=<Datei>
-_TIMING_LOG = os.environ.get("AV2_TIMING_LOG")
+# Zeitprotokoll je Satz (nur für Messläufe): ARGUS_VOICE_TIMING_LOG=<Datei>
+_TIMING_LOG = os.environ.get("ARGUS_VOICE_TIMING_LOG")
 
 
 def _timing(**row) -> None:

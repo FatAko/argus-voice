@@ -29,16 +29,16 @@ ap.add_argument("--corpus", default="saetze")
 ap.add_argument("--device", default="metal")
 args = ap.parse_args()
 
-from agent_voice2.speech import normalize  # noqa: E402
+from argus_voice.speech import normalize  # noqa: E402
 from orte import MESSDATEN  # noqa: E402
 
 if args.backend == "zonos":
-    from agent_voice2.zonos_voice import ZonosVoice
+    from argus_voice.zonos_voice import ZonosVoice
 
     voice = ZonosVoice({args.lang: args.voice})
     name = args.name or "zonos3s"
 else:
-    from agent_voice2.voice import PhononVoice, VoiceSpec
+    from argus_voice.voice import PhononVoice, VoiceSpec
 
     voice = PhononVoice([VoiceSpec(args.lang, args.model, args.voice)], device=args.device)
     name = args.name or "phonon"

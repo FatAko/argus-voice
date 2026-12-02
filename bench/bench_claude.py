@@ -32,7 +32,7 @@ def synth(voice: str, prompts: list[str]) -> list[Path]:
     import soundfile as sf
     import soxr
 
-    out = Path.home() / ".claude" / "agent-voice-v2" / "testsaetze" / f"claude-{voice}"
+    out = Path.home() / ".claude" / "argus-voice" / "testsaetze" / f"claude-{voice}"
     out.mkdir(parents=True, exist_ok=True)
     paths = [out / f"{i:02d}.wav" for i in range(len(prompts))]
     for text, p in zip(prompts, paths):
@@ -47,12 +47,12 @@ def synth(voice: str, prompts: list[str]) -> list[Path]:
 
 
 def installed() -> bool:
-    """Ist agent-voice-2 in Claude Code installiert (``claude plugin install``)?"""
+    """Ist argus-voice in Claude Code installiert (``claude plugin install``)?"""
     try:
         data = json.loads((Path.home() / ".claude" / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return any(key.split("@")[0] == "agent-voice-2" for key in (data.get("plugins") or {}))
+    return any(key.split("@")[0] == "argus-voice" for key in (data.get("plugins") or {}))
 
 
 def pct(xs: list[float], q: float) -> float:
@@ -72,14 +72,14 @@ def main() -> None:
     args = ap.parse_args()
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    out = Path.home() / ".claude" / "agent-voice-v2" / f"messung-{stamp}"
+    out = Path.home() / ".claude" / "argus-voice" / f"messung-{stamp}"
     home = out / "home"
     home.mkdir(parents=True, exist_ok=True)
-    real = Path.home() / ".claude" / "agent-voice-v2"
+    real = Path.home() / ".claude" / "argus-voice"
     (home / "venv").symlink_to(real / "venv")
     if (real / "zustand").is_dir():  # Pegel und Quittungen wie im Alltag
         shutil.copytree(real / "zustand", home / "zustand", ignore=shutil.ignore_patterns("runden.jsonl", "engine.json"))
-    work = Path(tempfile.mkdtemp(prefix="av2-projekt-"))
+    work = Path(tempfile.mkdtemp(prefix="argus-voice-projekt-"))
     (work / "README.md").write_text(README)
     (work / "app.py").write_text(APP)
     prompts = PROMPTS_EN if args.language == "en" else PROMPTS
@@ -91,8 +91,8 @@ def main() -> None:
     options = {"effort": args.effort, "acknowledge": not args.no_ack, "greeting": False, "language": args.language}
     if args.backend:
         options["backend"] = args.backend
-    settings = {"pluginConfigs": {"agent-voice-2": {"options": options}}}
-    env = {**os.environ, "AGENT_VOICE2_INJECT": "1", "AGENT_VOICE2_HOME": str(home)}
+    settings = {"pluginConfigs": {"argus-voice": {"options": options}}}
+    env = {**os.environ, "ARGUS_VOICE_INJECT": "1", "ARGUS_VOICE_HOME": str(home)}
     # Ist das Plugin installiert, lädt es jede Sitzung ohnehin; zusätzlich --plugin-dir hieße doppelt laden
     plugin_dir = [] if installed() else ["--plugin-dir", str(ROOT)]
     cmd = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
@@ -101,7 +101,7 @@ def main() -> None:
     print(f"Projekt {work}\nAusgabe {out}", flush=True)
     log = open(out / "claude.jsonl", "w")
     proc = subprocess.Popen(cmd, cwd=work, env=env, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True)
-    proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": "/agent-voice-2"}}) + "\n")
+    proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": "/argus-voice"}}) + "\n")
     proc.stdin.flush()
 
     info = home / "zustand" / "engine.json"

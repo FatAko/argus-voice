@@ -2,7 +2,7 @@
 
     python bench/gen_ptts.py --model hf://gradium/phonon-31m-en --lang en --voice Zoey [--device cpu] [--quant q8_0]
 
-Schreibt ``~/.claude/agent-voice-v2/kandidaten/<name>-<sprache>-<stimme>/<id>.wav`` (24 kHz) und ``zeiten.json``.
+Schreibt ``~/.claude/argus-voice/kandidaten/<name>-<sprache>-<stimme>/<id>.wav`` (24 kHz) und ``zeiten.json``.
 """
 from __future__ import annotations
 

@@ -42,10 +42,10 @@ def main() -> None:
     args = ap.parse_args()
     import jiwer
 
-    from agent_voice2.asr import ParakeetASR
-    from agent_voice2.chunker import SentenceChunker
-    from agent_voice2.speakable import CodeFenceFilter, speakable
-    from agent_voice2.speech import normalize
+    from argus_voice.asr import ParakeetASR
+    from argus_voice.chunker import SentenceChunker
+    from argus_voice.speakable import CodeFenceFilter, speakable
+    from argus_voice.speech import normalize
     from gespraech import ANTWORTEN
     from pruefstand import norm_words
 

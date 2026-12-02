@@ -27,7 +27,7 @@ def main() -> None:
     import ptts
     import soxr
 
-    from agent_voice2.speech import normalize
+    from argus_voice.speech import normalize
     from metriken import dnsmos, utmos
     from pruefstand import load_corpus, metric_wer
 

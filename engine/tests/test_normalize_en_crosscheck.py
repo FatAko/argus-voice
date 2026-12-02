@@ -1,4 +1,4 @@
-"""Gegenprobe für agent_voice2.normalize_en, unabhängig vom Test des Erbauers hergeleitet.
+"""Gegenprobe für argus_voice.normalize_en, unabhängig vom Test des Erbauers hergeleitet.
 
 Quellen der Fälle: die Vorgabe des Moduls (Zahlen, Jahre, Beträge, Daten, Zeiten, Bereiche, Einheiten, Abkürzungen,
 Vorzeichen, Brüche, Potenzen) und die Tests des Vorgängers ``agent-voice`` (deutsche Normalisierung, englischer Modus,
@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from agent_voice2.normalize_en import normalize_en
+from argus_voice.normalize_en import normalize_en
 
 # ------------------------------------------------------------------------------------------------ Jahreszahlen
 YEARS = [

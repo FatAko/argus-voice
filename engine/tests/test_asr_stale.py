@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from agent_voice2.asr import ParakeetASR, Transcript
+from argus_voice.asr import ParakeetASR, Transcript
 
 
 def fake_asr(block: threading.Event):

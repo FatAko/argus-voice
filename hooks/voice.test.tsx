@@ -14,7 +14,7 @@ const VIEW = {
 }
 
 const BAND = {
-  plugin: 'agent-voice-2',
+  plugin: 'argus-voice',
   component: 'AbovePrompt',
   requestId: 'band',
   props: {
@@ -51,9 +51,9 @@ test('ausgeschaltet zeichnet der Mod nichts eigenes', async ($, on) => {
   await ui.unmount()
 })
 
-test('ohne Einrichtung sagt /agent-voice-2, was zu tun ist (Umgebung außerhalb des Plugins)', async ($, on) => {
+test('ohne Einrichtung sagt /argus-voice, was zu tun ist (Umgebung außerhalb des Plugins)', async ($, on) => {
   const looked: string[] = []
-  on('command.register', () => ({ value: { command: 'agent-voice-2' } }))
+  on('command.register', () => ({ value: { command: 'argus-voice' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/Users/test' : undefined }))
   on('fs.stat', (_, e) => {
@@ -61,9 +61,9 @@ test('ohne Einrichtung sagt /agent-voice-2, was zu tun ist (Umgebung außerhalb 
     throw new Error('ENOENT')
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  const out = await $.command.run({ command: 'agent-voice-2', args: '' } as Parameters<typeof $.command.run>[0])
-  expect(out.text ?? '').toContain('/agent-voice-2 setup')
-  expect(looked).toContain('/Users/test/.claude/agent-voice-v2/venv/bin/python')
+  const out = await $.command.run({ command: 'argus-voice', args: '' } as Parameters<typeof $.command.run>[0])
+  expect(out.text ?? '').toContain('/argus-voice setup')
+  expect(looked).toContain('/Users/test/.claude/argus-voice/venv/bin/python')
 })
 
 test('ausgeschaltet bleiben Auswahldialoge erlaubt', async ($, on) => {
@@ -77,7 +77,7 @@ async function startEngine($: Parameters<TestBody>[0], on: Parameters<TestBody>[
   env: Record<string, string> = {}) {
   const spawned: string[][] = []
   const posted: { path: string; body: Record<string, unknown> }[] = []
-  on('command.register', () => ({ value: { command: 'agent-voice-2' } }))
+  on('command.register', () => ({ value: { command: 'argus-voice' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.append', () => ({ value: {} }) as never)
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/Users/test' : env[e.name] }))
@@ -96,7 +96,7 @@ async function startEngine($: Parameters<TestBody>[0], on: Parameters<TestBody>[
     return { value: { status: 200, ok: true, headers: {}, text: '{}' } }
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'agent-voice-2', args: '' } as Parameters<typeof $.command.run>[0])
+  await $.command.run({ command: 'argus-voice', args: '' } as Parameters<typeof $.command.run>[0])
   const serve = () => spawned.find(a => a.includes('serve')) ?? []
   return { arg: (flag: string) => serve()[serve().indexOf(flag) + 1], serve, posted }
 }
@@ -116,8 +116,8 @@ test('language en startet mit Englisch, backend wird durchgereicht', { options: 
   expect(arg('--backend')).toBe('zonos')
 })
 
-test('Messlauf (AGENT_VOICE2_INJECT=1): Audio einspeisen, Lautsprecher stumm', async ($, on) => {
-  const { serve } = await startEngine($, on, none, { AGENT_VOICE2_INJECT: '1' })
+test('Messlauf (ARGUS_VOICE_INJECT=1): Audio einspeisen, Lautsprecher stumm', async ($, on) => {
+  const { serve } = await startEngine($, on, none, { ARGUS_VOICE_INJECT: '1' })
   expect(serve()).toContain('--inject')
   expect(serve()).toContain('--mute-output')
 })

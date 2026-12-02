@@ -1,9 +1,9 @@
 """Kommandozeile der Sprach-Engine.
 
-    python -m agent_voice2 serve --socket PATH [--voice-de NAME] [--voice-en NAME] [--input X] [--output Y] [--inject]
-    python -m agent_voice2 say "Text" [--lang de|en]
-    python -m agent_voice2 devices
-    python -m agent_voice2 setup          lädt die Modelle (JSON-Zeilen mit Fortschritt auf stdout)
+    python -m argus_voice serve --socket PATH [--voice-de NAME] [--voice-en NAME] [--input X] [--output Y] [--inject]
+    python -m argus_voice say "Text" [--lang de|en]
+    python -m argus_voice devices
+    python -m argus_voice setup          lädt die Modelle (JSON-Zeilen mit Fortschritt auf stdout)
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ DEFAULTS = {
 
 
 def state_dir() -> Path:
-    base = os.environ.get("AGENT_VOICE2_HOME") or str(Path.home() / ".claude" / "agent-voice-v2")
+    base = os.environ.get("ARGUS_VOICE_HOME") or str(Path.home() / ".claude" / "argus-voice")
     d = Path(base).expanduser() / "zustand"
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -224,7 +224,7 @@ def _remove_socket(path: str) -> None:
     p = Path(path)
     try:
         p.unlink(missing_ok=True)
-        if p.parent.name.startswith(("agent-voice-2-", "av2-")) and not any(p.parent.iterdir()):
+        if p.parent.name.startswith("argus-voice-") and not any(p.parent.iterdir()):
             p.parent.rmdir()
     except OSError:
         pass
@@ -291,7 +291,7 @@ def cmd_setup(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="agent_voice2")
+    ap = argparse.ArgumentParser(prog="argus_voice")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def voice_args(p):
@@ -327,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     y.set_defaults(func=cmd_say)
 
     d = sub.add_parser("devices")
-    d.set_defaults(func=lambda a: print(__import__("agent_voice2.audio_io", fromlist=["x"]).list_devices()) or 0)
+    d.set_defaults(func=lambda a: print(__import__("argus_voice.audio_io", fromlist=["x"]).list_devices()) or 0)
 
     u = sub.add_parser("setup")
     voice_args(u)

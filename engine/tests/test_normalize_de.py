@@ -1,11 +1,11 @@
-"""Tests für agent_voice2.normalize_de: deutsche Zahlen, Daten, Einheiten und Abkürzungen, wie man sie vorliest."""
+"""Tests für argus_voice.normalize_de: deutsche Zahlen, Daten, Einheiten und Abkürzungen, wie man sie vorliest."""
 import re
 import statistics
 import time
 
 import pytest
 
-from agent_voice2.normalize_de import jahr, normalize_de, ordinal, zahl, ziffern
+from argus_voice.normalize_de import jahr, normalize_de, ordinal, zahl, ziffern
 
 
 # ---------------------------------------------------------------- Zahlwörter

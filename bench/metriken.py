@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS = Path.home() / ".claude" / "agent-voice-v2" / "bench-models"
+MODELS = Path.home() / ".claude" / "argus-voice" / "bench-models"
 HF = Path.home() / ".cache" / "huggingface" / "hub"
 
 
