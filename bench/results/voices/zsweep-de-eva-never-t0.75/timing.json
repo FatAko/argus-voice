@@ -1,0 +1,103 @@
+{
+ "_model": {
+  "voice": "~/.claude/agent-voice-v2/stimmen/de_F_eva.wav",
+  "marker": "never",
+  "temperature": 0.75
+ },
+ "k01": {
+  "first_chunk_ms": 840,
+  "rtf": 1.204
+ },
+ "k02": {
+  "first_chunk_ms": 607,
+  "rtf": 1.0
+ },
+ "k03": {
+  "first_chunk_ms": 401,
+  "rtf": 0.837
+ },
+ "k04": {
+  "first_chunk_ms": 494,
+  "rtf": 0.801
+ },
+ "e01": {
+  "first_chunk_ms": 479,
+  "rtf": 0.744
+ },
+ "e02": {
+  "first_chunk_ms": 432,
+  "rtf": 0.684
+ },
+ "e03": {
+  "first_chunk_ms": 484,
+  "rtf": 0.697
+ },
+ "e04": {
+  "first_chunk_ms": 533,
+  "rtf": 0.769
+ },
+ "f01": {
+  "first_chunk_ms": 546,
+  "rtf": 0.81
+ },
+ "f02": {
+  "first_chunk_ms": 538,
+  "rtf": 0.782
+ },
+ "f03": {
+  "first_chunk_ms": 495,
+  "rtf": 0.776
+ },
+ "f04": {
+  "first_chunk_ms": 574,
+  "rtf": 0.86
+ },
+ "g01": {
+  "first_chunk_ms": 455,
+  "rtf": 0.727
+ },
+ "g02": {
+  "first_chunk_ms": 300,
+  "rtf": 0.746
+ },
+ "g03": {
+  "first_chunk_ms": 445,
+  "rtf": 0.748
+ },
+ "t01": {
+  "first_chunk_ms": 552,
+  "rtf": 0.812
+ },
+ "t02": {
+  "first_chunk_ms": 489,
+  "rtf": 0.753
+ },
+ "t03": {
+  "first_chunk_ms": 597,
+  "rtf": 0.806
+ },
+ "z01": {
+  "first_chunk_ms": 484,
+  "rtf": 0.753
+ },
+ "z02": {
+  "first_chunk_ms": 510,
+  "rtf": 0.722
+ },
+ "z03": {
+  "first_chunk_ms": 636,
+  "rtf": 0.781
+ },
+ "l01": {
+  "first_chunk_ms": 531,
+  "rtf": 0.691
+ },
+ "l02": {
+  "first_chunk_ms": 379,
+  "rtf": 0.738
+ },
+ "l03": {
+  "first_chunk_ms": 375,
+  "rtf": 0.735
+ }
+}

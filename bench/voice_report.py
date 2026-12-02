@@ -105,26 +105,38 @@ def table(systems: list[tuple[str, dict]]) -> str:
     return "\n".join(lines)
 
 
+def _portable(text: str) -> str:
+    """Local paths in result files are written relative to the home folder."""
+    return text.replace(str(Path.home()), "~")
+
+
 def collect(target: Path) -> None:
-    """Copies the result files of every recordings folder (without audio) into ``target``; speaker embeddings are
-    replaced by their similarity to the mean voice, which is all the report needs."""
-    for d in sorted(candidates().iterdir()):
-        m = d / "measurement.json"
-        if not m.is_file():
-            continue
-        out = target / d.name
-        out.mkdir(parents=True, exist_ok=True)
-        data = json.loads(m.read_text(encoding="utf-8"))
-        sims = speaker_similarities(data["sentences"])
-        for k, v in data["sentences"].items():
-            v.pop("_spk", None)
-            if k in sims:
-                v["speaker_similarity"] = sims[k]
-        (out / "measurement.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        for name, src in (("timing.json", d / "timing.json"), ("accent.json", candidates("thorsten") / d.name / "accent.json")):
-            if src.is_file():
-                (out / name).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
-        print(out)
+    """Copies the result files of every recordings folder (without audio) into ``target``: voice bench and timing
+    from the test sentences, the accent measure from the Thorsten corpus. Speaker embeddings are replaced by their
+    similarity to the mean voice, which is all the report needs."""
+    for base in (candidates(), candidates("thorsten")):
+        for d in sorted(p for p in base.iterdir() if p.is_dir()):
+            out = target / d.name
+            m = d / "measurement.json"
+            if m.is_file():
+                data = json.loads(m.read_text(encoding="utf-8"))
+                if base == candidates("thorsten") and (out / "measurement.json").exists():
+                    continue  # the test sentences come first; the Thorsten corpus only where nothing else exists
+                sims = speaker_similarities(data["sentences"])
+                for k, v in data["sentences"].items():
+                    v.pop("_spk", None)
+                    if k in sims:
+                        v["speaker_similarity"] = sims[k]
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "measurement.json").write_text(_portable(json.dumps(data, indent=1, ensure_ascii=False)) + "\n",
+                                                      encoding="utf-8")
+            for name in ("timing.json", "accent.json"):
+                src = d / name
+                if src.is_file() and not (name == "timing.json" and base == candidates("thorsten")):
+                    out.mkdir(parents=True, exist_ok=True)
+                    (out / name).write_text(_portable(src.read_text(encoding="utf-8")), encoding="utf-8")
+            if out.exists():
+                print(out)
 
 
 def main() -> None:

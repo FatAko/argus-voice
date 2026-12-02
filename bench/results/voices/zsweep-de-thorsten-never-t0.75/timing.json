@@ -1,0 +1,103 @@
+{
+ "_model": {
+  "voice": "~/.claude/agent-voice-v2/stimmen/de_M_thorsten.wav",
+  "marker": "never",
+  "temperature": 0.75
+ },
+ "k01": {
+  "first_chunk_ms": 484,
+  "rtf": 1.376
+ },
+ "k02": {
+  "first_chunk_ms": 763,
+  "rtf": 1.063
+ },
+ "k03": {
+  "first_chunk_ms": 775,
+  "rtf": 1.006
+ },
+ "k04": {
+  "first_chunk_ms": 558,
+  "rtf": 0.962
+ },
+ "e01": {
+  "first_chunk_ms": 594,
+  "rtf": 0.748
+ },
+ "e02": {
+  "first_chunk_ms": 496,
+  "rtf": 0.697
+ },
+ "e03": {
+  "first_chunk_ms": 725,
+  "rtf": 0.753
+ },
+ "e04": {
+  "first_chunk_ms": 537,
+  "rtf": 0.71
+ },
+ "f01": {
+  "first_chunk_ms": 432,
+  "rtf": 0.876
+ },
+ "f02": {
+  "first_chunk_ms": 350,
+  "rtf": 0.74
+ },
+ "f03": {
+  "first_chunk_ms": 435,
+  "rtf": 0.838
+ },
+ "f04": {
+  "first_chunk_ms": 516,
+  "rtf": 0.929
+ },
+ "g01": {
+  "first_chunk_ms": 521,
+  "rtf": 0.817
+ },
+ "g02": {
+  "first_chunk_ms": 628,
+  "rtf": 0.812
+ },
+ "g03": {
+  "first_chunk_ms": 338,
+  "rtf": 0.752
+ },
+ "t01": {
+  "first_chunk_ms": 634,
+  "rtf": 0.786
+ },
+ "t02": {
+  "first_chunk_ms": 748,
+  "rtf": 0.865
+ },
+ "t03": {
+  "first_chunk_ms": 319,
+  "rtf": 0.753
+ },
+ "z01": {
+  "first_chunk_ms": 732,
+  "rtf": 0.75
+ },
+ "z02": {
+  "first_chunk_ms": 482,
+  "rtf": 0.749
+ },
+ "z03": {
+  "first_chunk_ms": 461,
+  "rtf": 0.753
+ },
+ "l01": {
+  "first_chunk_ms": 603,
+  "rtf": 0.712
+ },
+ "l02": {
+  "first_chunk_ms": 321,
+  "rtf": 0.74
+ },
+ "l03": {
+  "first_chunk_ms": 514,
+  "rtf": 0.79
+ }
+}

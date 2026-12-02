@@ -1,0 +1,53 @@
+{
+ "_model": {
+  "load_s": 2.93,
+  "device": "Metal (Apple M1 Pro)",
+  "quant": "f32",
+  "voice": "Zoey",
+  "first_chunk_median_ms": 7,
+  "rtf_median": 0.052,
+  "peak_rss_gb": 0.28
+ },
+ "k01": {
+  "first_chunk_ms": 7,
+  "leading_silence_ms": 120,
+  "rtf": 0.052,
+  "duration_s": 1.52
+ },
+ "k03": {
+  "first_chunk_ms": 6,
+  "leading_silence_ms": 1,
+  "rtf": 0.052,
+  "duration_s": 2.24
+ },
+ "e01": {
+  "first_chunk_ms": 7,
+  "leading_silence_ms": 188,
+  "rtf": 0.051,
+  "duration_s": 4.88
+ },
+ "e02": {
+  "first_chunk_ms": 7,
+  "leading_silence_ms": 1,
+  "rtf": 0.057,
+  "duration_s": 9.68
+ },
+ "f01": {
+  "first_chunk_ms": 7,
+  "leading_silence_ms": 124,
+  "rtf": 0.052,
+  "duration_s": 2.16
+ },
+ "g01": {
+  "first_chunk_ms": 7,
+  "leading_silence_ms": 1,
+  "rtf": 0.053,
+  "duration_s": 3.92
+ },
+ "l01": {
+  "first_chunk_ms": 20,
+  "leading_silence_ms": 1,
+  "rtf": 0.057,
+  "duration_s": 8.4
+ }
+}

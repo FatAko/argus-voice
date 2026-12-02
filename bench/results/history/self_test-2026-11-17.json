@@ -1,0 +1,44 @@
+{
+ "_info": "Self test of 2026-11-17 22:52 with the voices of agent-voice-2 at the time (German: ZONOS3-Mini Liesel, English: Phonon 31M Hadley), from its report docs/selbsttest.md in the first commit of this repository. The barge-in times are the individual values of that report; for the other measures it kept only median, minimum, maximum and count.",
+ "run": "2026-11-17 22:52",
+ "voice": "de: ZONOS3-Mini (liesel) + en: Phonon 31M (Hadley)",
+ "passed": 19,
+ "checks": 19,
+ "stats": {
+  "decision": {
+   "median": 187,
+   "min": 165,
+   "max": 197,
+   "n": 12
+  },
+  "first_sound": {
+   "median": 214,
+   "min": 193,
+   "max": 222,
+   "n": 8
+  },
+  "confirm": {
+   "median": 1016,
+   "min": 1009,
+   "max": 1055,
+   "n": 4
+  },
+  "barge_headphones": [
+   158,
+   147,
+   128,
+   138,
+   120,
+   118
+  ],
+  "barge_echo": [
+   218,
+   278,
+   258,
+   188,
+   278,
+   190,
+   159
+  ]
+ }
+}

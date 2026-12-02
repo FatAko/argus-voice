@@ -1,0 +1,50 @@
+{
+ "_model": {
+  "load_s": 1.48,
+  "kw": {
+   "voice": "~/.cache/huggingface/hub/models--gradium--phonon-voices/snapshots/0ee17205f254b5abc43b266c8a0f215565c352f7/voices/2A2fFf8SkDEJ8nzx.safetensors",
+   "stream": true,
+   "streaming_interval": 0.08
+  },
+  "first_chunk_median_ms": 21,
+  "rtf_median": 0.11,
+  "peak_rss_gb": 0.27,
+  "mlx_peak_gb": 0.33
+ },
+ "k03": {
+  "first_chunk_ms": 28,
+  "leading_silence_ms": 107,
+  "rtf": 0.139,
+  "duration_s": 3.12
+ },
+ "e01": {
+  "first_chunk_ms": 17,
+  "leading_silence_ms": 105,
+  "rtf": 0.096,
+  "duration_s": 6.64
+ },
+ "f02": {
+  "first_chunk_ms": 21,
+  "leading_silence_ms": 1,
+  "rtf": 0.11,
+  "duration_s": 4.8
+ },
+ "g01": {
+  "first_chunk_ms": 18,
+  "leading_silence_ms": 136,
+  "rtf": 0.101,
+  "duration_s": 4.96
+ },
+ "t01": {
+  "first_chunk_ms": 22,
+  "leading_silence_ms": 1,
+  "rtf": 0.123,
+  "duration_s": 4.4
+ },
+ "l03": {
+  "first_chunk_ms": 15,
+  "leading_silence_ms": 146,
+  "rtf": 0.09,
+  "duration_s": 4.56
+ }
+}

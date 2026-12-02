@@ -1,0 +1,169 @@
+{
+ "run": "2026-12-02 20:48",
+ "voice": "Qwen3-TTS 0.6B (butler)",
+ "passed": 18,
+ "checks": 19,
+ "results": [
+  {
+   "check": "no text from: silence (4 s)",
+   "expected": "0 utterances",
+   "result": "0",
+   "passed": true
+  },
+  {
+   "check": "no text from: noise (4 s)",
+   "expected": "0 utterances",
+   "result": "0",
+   "passed": true
+  },
+  {
+   "check": "no text from: typing (5 s, synthetic clicks)",
+   "expected": "0 utterances",
+   "result": "0",
+   "passed": true
+  },
+  {
+   "check": "no text from: coughing (3 bursts, synthetic)",
+   "expected": "0 utterances",
+   "result": "0",
+   "passed": true
+  },
+  {
+   "check": "counter-check (de): real speech is recognized",
+   "expected": "1 utterance, right language",
+   "result": "'Wie spät ist es gerade in Tokio?' (de)",
+   "passed": true
+  },
+  {
+   "check": "counter-check (en): real speech is recognized",
+   "expected": "1 utterance, right language",
+   "result": "'What time is it in Tokyo right now?' (en)",
+   "passed": true
+  },
+  {
+   "check": "thinking pauses of 0.9 s and 0.8 s (de): \"Ich hätte gern ... ähm ... eine Übersicht ...\"",
+   "expected": "1 utterance with the whole sentence",
+   "result": "1: 'Ich hätte gern. Ähm. Eine Übersicht über meine Termine am Montag.'",
+   "passed": true
+  },
+  {
+   "check": "thinking pauses of 1.3 s and 1.2 s (de): \"Ich hätte gern ... ähm ... eine Übersicht ...\"",
+   "expected": "1 utterance with the whole sentence",
+   "result": "1: 'Ich hätte gern. Ähm. Eine Übersicht über meine Termine am Montag.'",
+   "passed": true
+  },
+  {
+   "check": "thinking pauses of 0.9 s and 0.8 s (en): \"I would like ... um ... an overview ...\"",
+   "expected": "1 utterance with the whole sentence",
+   "result": "1: 'I would like. Um an overview of my appointments on Monday.'",
+   "passed": true
+  },
+  {
+   "check": "thinking pauses of 1.3 s and 1.2 s (en): \"I would like ... um ... an overview ...\"",
+   "expected": "1 utterance with the whole sentence",
+   "result": "1: 'I would like. Um, an overview of my appointments on Monday.'",
+   "passed": true
+  },
+  {
+   "check": "speaking on after a 0.6 s pause (de)",
+   "expected": "in the end 1 utterance with both sentences",
+   "result": "2 reported, 1 retracted, reaching Claude: 'Lösch bitte die Datei notizen.st. Was ist eigentlich der Unterschied zwischen Git und GitHub?'",
+   "passed": true
+  },
+  {
+   "check": "speaking on after a 0.6 s pause (en)",
+   "expected": "in the end 1 utterance with both sentences",
+   "result": "2 reported, 1 retracted, reaching Claude: 'Please delete the file notes.txt. What is actually the difference between Git and GitHub?'",
+   "passed": true
+  },
+  {
+   "check": "end of speech to decision, finished utterances (12)",
+   "expected": "median <= 267 ms (predecessor)",
+   "result": "median 202 ms, max 269 ms",
+   "passed": true
+  },
+  {
+   "check": "end of speech to first sound (acknowledgement)",
+   "expected": "median <= 298 ms (predecessor)",
+   "result": "median 228 ms (6 acknowledgements)",
+   "passed": true
+  },
+  {
+   "check": "interrupting (headphones, no echo): first sound to silence",
+   "expected": "<= 300 ms, \"Stopp\"/\"Stop\" recognized",
+   "result": "148 ms, 149 ms, 148 ms, 148 ms, 158 ms, 138 ms; stop recognized 6/6",
+   "passed": true
+  },
+  {
+   "check": "typing while the voice speaks",
+   "expected": "the reply plays to the end, no text",
+   "result": "0 short pauses, 0 utterances, complete: yes",
+   "passed": true
+  },
+  {
+   "check": "coughing while the voice speaks",
+   "expected": "the reply plays to the end, no text",
+   "result": "0 short pauses, 0 utterances, complete: yes",
+   "passed": true
+  },
+  {
+   "check": "echo with echo cancellation: the agent hears itself (-6 dB, 50 ms)",
+   "expected": "0 self-interruptions, reply complete",
+   "result": "0 pauses, complete: yes",
+   "passed": true
+  },
+  {
+   "check": "interrupting (despite loudspeaker echo): first sound to silence",
+   "expected": "<= 300 ms, \"Stopp\"/\"Stop\" recognized",
+   "result": "209 ms, 228 ms, 258 ms, 321 ms, 318 ms, 178 ms, 158 ms; stop recognized 6/7",
+   "passed": false
+  }
+ ],
+ "stats": {
+  "decision": [
+   197,
+   241,
+   209,
+   193,
+   190,
+   179,
+   204,
+   269,
+   202,
+   189,
+   201,
+   202
+  ],
+  "first_sound": [
+   224,
+   269,
+   218,
+   232,
+   296,
+   216
+  ],
+  "confirm": [
+   1017,
+   1009,
+   1014,
+   1019
+  ],
+  "barge_headphones": [
+   148,
+   149,
+   148,
+   148,
+   158,
+   138
+  ],
+  "barge_echo": [
+   209,
+   228,
+   258,
+   321,
+   318,
+   178,
+   158
+  ]
+ }
+}

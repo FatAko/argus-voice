@@ -167,9 +167,9 @@ def cmd_setup(args) -> int:
     def say(text: str) -> None:
         print(json.dumps({"type": "setup", "text": text}, ensure_ascii=False), flush=True)
 
-    say("Downloading Parakeet TDT 0.6B v3 (speech recognition, 2.3 GB) ...")
+    say("Downloading Parakeet TDT 0.6B v3 (speech recognition, 2.5 GB) ...")
     snapshot_download(ASR_MODEL)
-    say("Downloading Qwen3-TTS 0.6B (the voice, 1.6 GB) ...")
+    say("Downloading Qwen3-TTS 0.6B (the voice, 1.7 GB) ...")
     snapshot_download(MODEL_ID)
     # the cache of checked phrases (acknowledgements, frequent short sentences): now, not at the first start
     say("Preparing the acknowledgements and short phrases (once, a few minutes) ...")

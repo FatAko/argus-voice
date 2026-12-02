@@ -1,0 +1,31 @@
+{
+ "run": "2026-12-02 20:50",
+ "voice": "Qwen3-TTS 0.6B (butler)",
+ "passed": 1,
+ "checks": 2,
+ "results": [
+  {
+   "check": "echo with echo cancellation: the agent hears itself (-6 dB, 50 ms)",
+   "expected": "0 self-interruptions, reply complete",
+   "result": "0 pauses, complete: yes",
+   "passed": true
+  },
+  {
+   "check": "interrupting (despite loudspeaker echo): first sound to silence",
+   "expected": "<= 300 ms, \"Stopp\"/\"Stop\" recognized",
+   "result": "198 ms, 258 ms, 158 ms, 318 ms, 288 ms, 158 ms, 158 ms; stop recognized 5/7",
+   "passed": false
+  }
+ ],
+ "stats": {
+  "barge_echo": [
+   198,
+   258,
+   158,
+   318,
+   288,
+   158,
+   158
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "measured": "2026-12-02 20:51",
+ "start_s": 4.1,
+ "start_wall_s": 4.3,
+ "phases": {
+  "asr_s": 1.6,
+  "voice_s": 3.9,
+  "ack_s": 0.0
+ },
+ "engine_footprint_gb": 3.3,
+ "engine_footprint_peak_gb": 4.0,
+ "venv_gb": 0.78,
+ "models_gb": {
+  "mlx-community/parakeet-tdt-0.6b-v3": 2.51,
+  "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit": 1.71
+ },
+ "_units": "GB = 10^9 bytes; the footprint is what vmmap reports"
+}

@@ -1,0 +1,285 @@
+{
+ "system": "zonos3p0-de-liesel",
+ "lang": "de",
+ "corpus": "sentences",
+ "measured": "2026-11-17 19:50",
+ "sentences": {
+  "k01": {
+   "asr": "Ent, ich höre, ent",
+   "wer": 1.0,
+   "cer": 0.8571,
+   "level_dbfs": -23.2,
+   "clipped": 0.0,
+   "bandwidth_khz": 8.86,
+   "leading_silence_ms": 44,
+   "utmos": 2.972
+  },
+  "k02": {
+   "asr": "Okay, mach ich.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -27.6,
+   "clipped": 0.0,
+   "bandwidth_khz": 9.11,
+   "leading_silence_ms": 337,
+   "utmos": 4.095
+  },
+  "k03": {
+   "asr": "Einen Moment, ich schaue kurz nach.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -24.7,
+   "clipped": 0.0,
+   "bandwidth_khz": 13.43,
+   "leading_silence_ms": 457,
+   "utmos": 4.268
+  },
+  "k04": {
+   "asr": "Ja, genau so habe ich es gemeint.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -21.7,
+   "clipped": 0.0,
+   "bandwidth_khz": 12.08,
+   "leading_silence_ms": 620,
+   "utmos": 4.315
+  },
+  "e01": {
+   "asr": "Die Tests laufen durch nur zwei Schlagen fehl und beide liegen im Modul für die Anmeldung.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -21.1,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.97,
+   "leading_silence_ms": 762,
+   "utmos": 4.254
+  },
+  "e02": {
+   "asr": "Ein Rehbase nimmt die Änderungen deines Zweigs und setzt sie nacheinander auf den aktuellen Stand. Dadurch bleibt die Geschichte gerade, aber jede Änderung bekommt eine neue Kennung.",
+   "wer": 0.037,
+   "cer": 0.0066,
+   "level_dbfs": -18.1,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.62,
+   "leading_silence_ms": 44,
+   "utmos": 3.682
+  },
+  "e03": {
+   "asr": "Ich habe die Funktion umgeschrieben, damit sie nicht mehr bei jedem Aufruf die ganze Datei liest. Das spart bei großen Projekten ein paar Sekunden.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -22.9,
+   "clipped": 0.0,
+   "bandwidth_khz": 10.71,
+   "leading_silence_ms": 718,
+   "utmos": 4.243
+  },
+  "e04": {
+   "asr": "Der Fehler kam daher, dass zwei Prozesse gleichzeitig in dieselbe Datei geschrieben haben.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -23.6,
+   "clipped": 0.0,
+   "bandwidth_khz": 12.49,
+   "leading_silence_ms": 381,
+   "utmos": 4.322
+  },
+  "f01": {
+   "asr": "Soll ich mir das genauer ansehen?",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -17.4,
+   "clipped": 0.0,
+   "bandwidth_khz": 10.87,
+   "leading_silence_ms": 76,
+   "utmos": 3.973
+  },
+  "f02": {
+   "asr": "Meinst du die Datei im Hauptordner oder die im Unterordner für die Tests?",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -26.9,
+   "clipped": 0.0,
+   "bandwidth_khz": 4.34,
+   "leading_silence_ms": 414,
+   "utmos": 4.168
+  },
+  "f03": {
+   "asr": "Wirklich? Das hätte ich nicht erwartet.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -26.5,
+   "clipped": 0.0,
+   "bandwidth_khz": 12.4,
+   "leading_silence_ms": 381,
+   "utmos": 4.181
+  },
+  "f04": {
+   "asr": "Wie soll die neue Funktion heißen?",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -20.6,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.8,
+   "leading_silence_ms": 588,
+   "utmos": 4.3
+  },
+  "g01": {
+   "asr": "Oh, das tut mir leid. Lass uns das gemeinsam in Ruhe anschauen.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -18.8,
+   "clipped": 0.0,
+   "bandwidth_khz": 13.23,
+   "leading_silence_ms": 316,
+   "utmos": 4.333
+  },
+  "g02": {
+   "asr": "Super, das hat geklappt. Alles ist grün.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -19.2,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.65,
+   "leading_silence_ms": 44,
+   "utmos": 4.188
+  },
+  "g03": {
+   "asr": "Hm, das ist seltsam. Eigentlich sollte das funktionieren.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -14.9,
+   "clipped": 0.0,
+   "bandwidth_khz": 12.66,
+   "leading_silence_ms": 0,
+   "utmos": 3.467
+  },
+  "t01": {
+   "asr": "Ich habe den Pull Request geöffnet und den Bild neu gestartet.",
+   "wer": 0.0909,
+   "cer": 0.0192,
+   "level_dbfs": -23.2,
+   "clipped": 0.0,
+   "bandwidth_khz": 13.5,
+   "leading_silence_ms": 501,
+   "utmos": 4.329
+  },
+  "t02": {
+   "asr": "In der Erreme steht, dass man vorher das Setup ausführen muss.",
+   "wer": 0.0909,
+   "cer": 0.08,
+   "level_dbfs": -18.4,
+   "clipped": 0.0,
+   "bandwidth_khz": 13.59,
+   "leading_silence_ms": 327,
+   "utmos": 4.279
+  },
+  "t03": {
+   "asr": "Der Branche heißt Feature Voice und ist schon auf dem Server.",
+   "wer": 0.0909,
+   "cer": 0.0204,
+   "level_dbfs": -21.3,
+   "clipped": 0.0,
+   "bandwidth_khz": 13.0,
+   "leading_silence_ms": 392,
+   "utmos": 4.015
+  },
+  "z01": {
+   "asr": "Der Server läuft auf Port 3000 und die Antwortzeit liegt bei 1,25 Sekunden.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -24.1,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.39,
+   "leading_silence_ms": 784,
+   "utmos": 4.166
+  },
+  "z02": {
+   "asr": "Siebzeit von 3.000 Euro sind 510 Euro.",
+   "wer": 0.25,
+   "cer": 0.1429,
+   "level_dbfs": -22.1,
+   "clipped": 0.0,
+   "bandwidth_khz": 12.61,
+   "leading_silence_ms": 533,
+   "utmos": 4.05
+  },
+  "z03": {
+   "asr": "Das Release ist für den 14. November um 18:57 Uhr geplant.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -26.4,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.09,
+   "leading_silence_ms": 501,
+   "utmos": 4.186
+  },
+  "l01": {
+   "asr": "Wenn du magst, kann ich zuerst die Konfiguration aufräumen, danach die alten Tests anpassen und am Ende noch eine kurze Beschreibung schreiben, damit das Team weiß, was sich geändert hat.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -22.7,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.34,
+   "leading_silence_ms": 533,
+   "utmos": 4.103
+  },
+  "l02": {
+   "asr": "Gern geschehen, bis bald, und viel Erfolg mit dem Projekt.",
+   "wer": 0.0,
+   "cer": 0.0,
+   "level_dbfs": -17.8,
+   "clipped": 0.0,
+   "bandwidth_khz": 12.96,
+   "leading_silence_ms": 54,
+   "utmos": 4.348
+  },
+  "l03": {
+   "asr": "Ich brauche deine Freigabe im Terminal für einen Shellbefehl.",
+   "wer": 0.2,
+   "cer": 0.0,
+   "level_dbfs": -27.6,
+   "clipped": 0.0,
+   "bandwidth_khz": 11.15,
+   "leading_silence_ms": 686,
+   "utmos": 3.536
+  }
+ },
+ "summary": {
+  "bandwidth_khz": {
+   "median": 11.885,
+   "mean": 11.5771,
+   "n": 24
+  },
+  "cer": {
+   "median": 0.0,
+   "mean": 0.0469,
+   "n": 24
+  },
+  "level_dbfs": {
+   "median": -22.4,
+   "mean": -22.1167,
+   "n": 24
+  },
+  "leading_silence_ms": {
+   "median": 403.0,
+   "mean": 395.5417,
+   "n": 24
+  },
+  "clipped": {
+   "median": 0.0,
+   "mean": 0.0,
+   "n": 24
+  },
+  "utmos": {
+   "median": 4.1835,
+   "mean": 4.0739,
+   "n": 24
+  },
+  "wer": {
+   "median": 0.0,
+   "mean": 0.0733,
+   "n": 24
+  }
+ }
+}

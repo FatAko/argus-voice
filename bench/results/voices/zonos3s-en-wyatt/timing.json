@@ -1,0 +1,128 @@
+{
+ "_model": {
+  "voice": "ZONOS3-Mini (en: wyatt)",
+  "first_chunk_median_ms": 143,
+  "rtf_median": 0.607,
+  "peak_rss_gb": 1.65
+ },
+ "k01": {
+  "first_chunk_ms": 146,
+  "rtf": 0.641,
+  "duration_s": 1.8
+ },
+ "k02": {
+  "first_chunk_ms": 181,
+  "rtf": 0.649,
+  "duration_s": 1.73
+ },
+ "k03": {
+  "first_chunk_ms": 138,
+  "rtf": 0.598,
+  "duration_s": 2.67
+ },
+ "k04": {
+  "first_chunk_ms": 131,
+  "rtf": 0.547,
+  "duration_s": 3.13
+ },
+ "e01": {
+  "first_chunk_ms": 137,
+  "rtf": 0.544,
+  "duration_s": 6.27
+ },
+ "e02": {
+  "first_chunk_ms": 138,
+  "rtf": 0.606,
+  "duration_s": 13.47
+ },
+ "e03": {
+  "first_chunk_ms": 148,
+  "rtf": 0.605,
+  "duration_s": 9.53
+ },
+ "e04": {
+  "first_chunk_ms": 140,
+  "rtf": 0.585,
+  "duration_s": 7.4
+ },
+ "f01": {
+  "first_chunk_ms": 135,
+  "rtf": 0.571,
+  "duration_s": 3.53
+ },
+ "f02": {
+  "first_chunk_ms": 166,
+  "rtf": 0.585,
+  "duration_s": 5.2
+ },
+ "f03": {
+  "first_chunk_ms": 140,
+  "rtf": 0.631,
+  "duration_s": 3.4
+ },
+ "f04": {
+  "first_chunk_ms": 151,
+  "rtf": 0.606,
+  "duration_s": 3.73
+ },
+ "g01": {
+  "first_chunk_ms": 149,
+  "rtf": 0.62,
+  "duration_s": 5.67
+ },
+ "g02": {
+  "first_chunk_ms": 140,
+  "rtf": 0.621,
+  "duration_s": 3.87
+ },
+ "g03": {
+  "first_chunk_ms": 146,
+  "rtf": 0.62,
+  "duration_s": 4.27
+ },
+ "t01": {
+  "first_chunk_ms": 143,
+  "rtf": 0.607,
+  "duration_s": 4.27
+ },
+ "t02": {
+  "first_chunk_ms": 177,
+  "rtf": 0.618,
+  "duration_s": 3.33
+ },
+ "t03": {
+  "first_chunk_ms": 144,
+  "rtf": 0.612,
+  "duration_s": 5.53
+ },
+ "z01": {
+  "first_chunk_ms": 143,
+  "rtf": 0.561,
+  "duration_s": 6.93
+ },
+ "z02": {
+  "first_chunk_ms": 143,
+  "rtf": 0.617,
+  "duration_s": 6.2
+ },
+ "z03": {
+  "first_chunk_ms": 143,
+  "rtf": 0.623,
+  "duration_s": 6.53
+ },
+ "l01": {
+  "first_chunk_ms": 182,
+  "rtf": 0.607,
+  "duration_s": 11.67
+ },
+ "l02": {
+  "first_chunk_ms": 142,
+  "rtf": 0.611,
+  "duration_s": 4.8
+ },
+ "l03": {
+  "first_chunk_ms": 139,
+  "rtf": 0.596,
+  "duration_s": 4.27
+ }
+}

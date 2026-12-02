@@ -62,6 +62,25 @@ def installed() -> bool:
     return any(key.split("@")[0] == "argus-voice" for key in (data.get("plugins") or {}))
 
 
+def model_id(run: Path) -> str | None:
+    """The model Claude Code actually used, from the init event of its log."""
+    try:
+        for line in (run / "claude.jsonl").read_text(encoding="utf-8").splitlines():
+            ev = json.loads(line) if line.startswith("{") else {}
+            if ev.get("type") == "system" and ev.get("subtype") == "init":
+                return ev.get("model")
+    except OSError:
+        pass
+    return None
+
+
+def claude_version() -> str | None:
+    try:
+        return subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip() or None
+    except OSError:
+        return None
+
+
 def pct(xs: list[float], q: float) -> float:
     xs = sorted(xs)
     return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))]
@@ -196,7 +215,8 @@ def main() -> None:
     keep.mkdir(parents=True, exist_ok=True)
     shutil.copy(out / "rounds.jsonl", keep / "rounds.jsonl")
     shutil.copy(out / "report.md", keep / "report.md")
-    (keep / "run.json").write_text(json.dumps({"language": lang, "model": args.model, "voice": VOICES[lang],
+    (keep / "run.json").write_text(json.dumps({"language": lang, "model": args.model, "model_id": model_id(out),
+                                               "claude_code": claude_version(), "voice": VOICES[lang],
                                                "rounds": len(wavs), "started": stamp}, indent=1) + "\n", encoding="utf-8")
     print("\n".join(report[:20]))
     print(f"\nreport: {keep / 'report.md'}")
