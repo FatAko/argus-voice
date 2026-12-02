@@ -1,13 +1,19 @@
-.DS_Store
+# Python
 __pycache__/
 *.pyc
 .pytest_cache/
 engine/.venv
-.claude-plugin/types/
+
+# OS / editors
+.DS_Store
 node_modules/
-# Arbeitsmaterial: Plugin-API-Referenz. Die Kandidaten-Aufnahmen des Prüfstands (Hunderte MB) liegen unter
-# ~/.claude/argus-voice (bench/orte.py); im Repository nur die ausgewählten Hörproben (samples/vergleich, samples/neu).
+
+# Local reference material (Claude Code plugin API)
 .ref/
-samples/kandidaten/
-samples/kandidaten-*/
-bench/hoertest/audio/
+.claude-plugin/types/
+
+# LaTeX build products (the PDF is kept)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc

@@ -1,7 +1,8 @@
 # Third-party notices
 
 argus-voice itself is licensed under the MIT License (see [LICENSE](LICENSE)). This file lists the
-third-party material that is **distributed in this repository**, with the notices its licenses require.
+third-party material that is **distributed in this repository**, with the notices its licenses require, and the
+models the setup downloads.
 
 ## Bundled model files
 
@@ -72,6 +73,19 @@ generated with Qwen3-TTS VoiceDesign (`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, Ap
 designs a voice from a written description, here of a calm, deep and polite butler. It is not a
 recording of a real person and does not imitate one. The file is part of this project and is
 distributed under its MIT License.
+
+## Models downloaded at setup
+
+Not part of this repository: `/argus-voice setup` downloads them from Hugging Face into the local cache.
+
+- **Parakeet TDT 0.6B v3** by NVIDIA (<https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3>), in the MLX
+  conversion `mlx-community/parakeet-tdt-0.6b-v3`. Licensed under CC-BY-4.0
+  (<https://creativecommons.org/licenses/by/4.0/>); used unchanged for speech recognition.
+- **Qwen3-TTS 0.6B Base** by the Qwen team, Alibaba (<https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base>), in the
+  4-bit MLX conversion `mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit`. Licensed under Apache-2.0.
+
+The Python libraries are installed by `uv` from the lock file `engine/uv.lock`, each under its own license (see the
+README).
 
 ## Measurement data
 
