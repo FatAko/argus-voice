@@ -232,8 +232,6 @@ class Engine:
                 self.first_sound[uid] = min(self.first_sound.get(uid, t_audio), t_audio)
                 if reply.kind == "ack":
                     self.ack_sound[uid] = t_audio
-            if reply.rid in self.metrics:
-                self.metrics[reply.rid]["t_audio"] = t_audio
             self.events.emit("reply_audio_start", reply=reply.rid, kind=reply.kind, t_audio=wall_ms(t_audio),
                              latency_ms=latency)
         elif kind == "reply_text_done" and reply is not None:
@@ -257,27 +255,26 @@ class Engine:
         def ms(a, b):
             return None if a is None or b is None else round((b - a) * 1000)
         row = {
-            "zeit": time.strftime("%Y-%m-%d %H:%M:%S"), "turn": reply.rid, "nutzer": utt.text, "sprache": utt.lang,
-            "status": utt.status, "antwort": " ".join(reply.spoken_sentences)[:500],
-            "ende_bis_entscheidung_ms": ms(utt.t_end, utt.t_commit), "entscheidung_bis_turn_ms": ms(utt.t_commit, m.get("t_turn")),
-            "turn_bis_erster_text_ms": ms(m.get("t_turn"), reply.t_first_text),
-            "erster_text_bis_satz_ms": ms(reply.t_first_text, reply.t_first_sentence),
-            "satz_bis_ton_ms": ms(reply.t_first_sentence, reply.t_first_audible),
-            "latenz_ms": ms(utt.t_end, reply.t_first_audible),
-            "erster_ton_ms": ms(utt.t_end, m.get("t_audio")),
-            "erster_laut_ms": ms(utt.t_end, self.first_sound.get(utt.id)),
-            "quittung_ms": ms(utt.t_end, self.ack_sound.get(utt.id)),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S"), "turn": reply.rid, "user": utt.text, "lang": utt.lang,
+            "status": utt.status, "reply": " ".join(reply.spoken_sentences)[:500],
+            "end_to_decision_ms": ms(utt.t_end, utt.t_commit), "decision_to_turn_ms": ms(utt.t_commit, m.get("t_turn")),
+            "turn_to_first_text_ms": ms(m.get("t_turn"), reply.t_first_text),
+            "first_text_to_sentence_ms": ms(reply.t_first_text, reply.t_first_sentence),
+            "sentence_to_sound_ms": ms(reply.t_first_sentence, reply.t_first_audible),
+            "latency_ms": ms(utt.t_end, reply.t_first_audible),
+            "first_sound_ms": ms(utt.t_end, self.first_sound.get(utt.id)),
+            "ack_ms": ms(utt.t_end, self.ack_sound.get(utt.id)),
             "stt_ms": round(utt.stt_ms),
         }
         self.events.emit("metrics", **row)
         if self.state_dir:
             try:
-                with open(self.state_dir / "runden.jsonl", "a", encoding="utf-8") as f:
+                with open(self.state_dir / "rounds.jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
             except OSError:
                 pass
-        if self.ack is not None and row["latenz_ms"] is not None:
-            self.ack.recent_latency = (self.ack.recent_latency + [row["latenz_ms"] / 1000])[-5:]
+        if self.ack is not None and row["latency_ms"] is not None:
+            self.ack.recent_latency = (self.ack.recent_latency + [row["latency_ms"] / 1000])[-5:]
 
     # ------------------------------------------------------------------------------------------ Kommandos
     def command(self, path: str, body: dict) -> dict:

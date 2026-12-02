@@ -24,7 +24,7 @@ import numpy as np
 from .turn import is_short_answer, words_of
 
 # Bei Änderungen an Stimme, Stille-Gate, Pegel oder Stopp-Logik erhöhen: alte Clips werden dann neu berechnet.
-PIPELINE = "v5-kurz-stopp-gepruefte-takes"
+PIPELINE = "v6-checked-takes"
 
 PHRASES = {
     "de": {"task": ["Okay.", "Mach ich.", "Alles klar.", "Klar."], "question": ["Moment.", "Hm, mal sehen.", "Moment, ich schau."],
@@ -146,7 +146,7 @@ class Acknowledger:
         if not self.state_dir:
             return None
         key = hashlib.sha1(f"{PIPELINE}|{self.voice.name}|{lang}|{phrase}".encode()).hexdigest()[:16]
-        return self.state_dir / "quittungen" / f"{key}.npy"
+        return self.state_dir / "phrases" / f"{key}.npy"
 
     def _best_take(self, phrase: str, lang: str) -> np.ndarray:
         """Bis zu ``takes`` Takes, bei Bedarf drei weitere; nur einwandfreie zählen (``clip_problem``). Gibt es keinen,
