@@ -1,6 +1,6 @@
 """The engine: connects microphone, listening, recognition, voice and the connection to Claude Code.
 
-Connection to the mod (TypeScript in Claude Code), protocol in ``docs/PROTOKOLL.md``:
+Connection to the mod (TypeScript in Claude Code), protocol in ``docs/protocol.md``:
 - stdout: events as JSON lines, nothing else.
 - Unix socket (HTTP POST, JSON): commands from the mod, strictly one after another.
 - stderr: human-readable output for debugging.
