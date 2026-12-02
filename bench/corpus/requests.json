@@ -1,0 +1,29 @@
+{
+  "_info": "24 spoken requests of the end-to-end measurement, the same in German and English: small talk, knowledge questions, arithmetic, conversation memory and tool work in a small test project (bench/corpus/test_project). Taken over unchanged from the predecessor plugin agent-voice, so that the runs stay comparable. They are spoken by the macOS voices Anna (German) and Samantha (English).",
+  "requests": [
+    {"de": "Hallo, kannst du mich hören?", "en": "Hello, can you hear me?"},
+    {"de": "Wie viele Dateien liegen in diesem Ordner?", "en": "How many files are in this folder?"},
+    {"de": "Worum geht es in der README?", "en": "What is the README about?"},
+    {"de": "Wie heißt die Hauptstadt von Australien?", "en": "What's the capital of Australia?"},
+    {"de": "Erstell eine Datei notizen punkt txt mit dem Satz Milch und Brot kaufen.", "en": "Create a file called notes dot txt with the sentence buy milk and bread."},
+    {"de": "Was steht jetzt in der Datei notizen punkt txt?", "en": "What's in the file notes dot txt now?"},
+    {"de": "Wie viel sind siebzehn Prozent von dreitausend Euro?", "en": "What is seventeen percent of three thousand euros?"},
+    {"de": "Erklär mir in zwei Sätzen, was ein Git Rebase ist.", "en": "Explain in two sentences what a git rebase is."},
+    {"de": "Gibt es in app punkt py eine Funktion namens main?", "en": "Is there a function called main in app dot py?"},
+    {"de": "Danke, das war hilfreich.", "en": "Thanks, that was helpful."},
+    {"de": "Ich heiße Robin, merk dir das bitte.", "en": "My name is Robin, please remember that."},
+    {"de": "Wie heiße ich?", "en": "What's my name?"},
+    {"de": "Was ist der Unterschied zwischen einer Liste und einem Tupel in Python?", "en": "What's the difference between a list and a tuple in Python?"},
+    {"de": "Füge in app punkt py ganz oben einen Kommentar ein, Beispielprojekt für Einkaufslisten.", "en": "Add a comment at the very top of app dot py, example project for shopping lists."},
+    {"de": "Welche Python Version ist hier installiert?", "en": "Which Python version is installed here?"},
+    {"de": "Wie viele Zeilen hat app punkt py?", "en": "How many lines does app dot py have?"},
+    {"de": "Was bedeutet die Abkürzung CI?", "en": "What does the abbreviation CI stand for?"},
+    {"de": "Lösch die Datei notizen punkt txt wieder.", "en": "Delete the file notes dot txt again."},
+    {"de": "Nenn mir drei Tipps für besseren Schlaf.", "en": "Give me three tips for better sleep."},
+    {"de": "Welcher davon ist am wichtigsten?", "en": "Which of them is the most important?"},
+    {"de": "Wie lange kocht man Spaghetti?", "en": "How long do you cook spaghetti?"},
+    {"de": "Fass in einem Satz zusammen, was wir bisher gemacht haben.", "en": "Summarize in one sentence what we've done so far."},
+    {"de": "Wie spät ist es gerade?", "en": "What time is it right now?"},
+    {"de": "Okay, das wars, bis bald.", "en": "Okay, that's it, see you soon."}
+  ]
+}

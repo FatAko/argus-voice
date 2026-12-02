@@ -1,15 +1,14 @@
-"""Parakeet: gierige Dekodierung gegen Beam-Suche mit Wortverstärkung (Fachwörter, Dateinamen des Projekts).
+"""Parakeet: greedy decoding against beam search with word boosting (technical terms, the project's file names).
 
-    python bench/asr_boost.py [--sets anna,thorsten,korpus-de,korpus-en] [--beam 4] [--weights 0,2,4]
+    python bench/asr_boost.py [--sets anna,samantha,thorsten,corpus-de,corpus-en] [--beam 4] [--weights 0,2,4]
 
-Misst Wortfehler (gleiche Normalisierung wie der Prüfstand; „app.py“ zählt wie „app punkt py“) und Rechenzeit je
-Äußerung. Die Wortliste ist allgemein (``engine/argus_voice/vocab.py``) plus die Dateinamen des Testprojekts der
-Ende-zu-Ende-Messung, so wie die Engine sie im echten Projekt aus dem Projektordner nähme.
+Measures the word error rate (the same normalization as the voice bench; "app.py" counts like "app punkt py") and the
+compute time per utterance. The word list is the general one (``engine/argus_voice/vocab.py``) plus the file names of
+the end-to-end test project, as the engine would take them from the project folder.
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import statistics
@@ -21,20 +20,10 @@ import numpy as np
 import soundfile as sf
 import soxr
 
-ROOT = Path(__file__).resolve().parent.parent
+from paths import CORPUS, ROOT, TEST_CLIPS, candidates, load_corpus
+from voice_bench import norm_words
+
 sys.path.insert(0, str(ROOT / "engine"))
-sys.path.insert(0, str(ROOT / "bench"))
-from pruefstand import norm_words  # noqa: E402
-from orte import MESSDATEN  # noqa: E402
-
-HOME = Path.home() / ".claude" / "argus-voice"
-
-
-def old_prompts():
-    spec = importlib.util.spec_from_file_location("alt_bench", Path.home() / "dev/agent-voice/engine/scripts/bench_claude.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.PROMPTS, mod.PROMPTS_EN
 
 
 def load16(path: Path) -> np.ndarray:
@@ -43,47 +32,29 @@ def load16(path: Path) -> np.ndarray:
     return a if sr == 16000 else soxr.resample(a, sr, 16000).astype(np.float32)
 
 
-def say_all(voice: str, prompts: list[str], out: Path) -> None:
-    """Fehlende Testanfragen mit einer macOS-Stimme sprechen lassen (wie die Ende-zu-Ende-Messung)."""
-    import subprocess
+def sets(names: list[str], reference: str) -> dict[str, tuple[str, list[tuple[np.ndarray, str]]]]:
+    """Sets of (audio, text): the spoken requests of the end-to-end run (create them with ``end_to_end.py``), the
+    native recordings of the accent measure, and the voice bench corpus spoken by a reference system."""
+    from end_to_end import requests, synth
 
-    out.mkdir(parents=True, exist_ok=True)
-    for i, text in enumerate(prompts):
-        wav = out / f"{i:02d}.wav"
-        if wav.exists():
-            continue
-        aiff = wav.with_suffix(".aiff")
-        subprocess.run(["say", "-v", voice, "-o", str(aiff), text], check=True)
-        a, sr = sf.read(str(aiff), dtype="float32")
-        sf.write(wav, soxr.resample(a, sr, 16000), 16000)
-        aiff.unlink()
-
-
-def sets(names: list[str]) -> dict[str, tuple[str, list[tuple[np.ndarray, str]]]]:
     out = {}
-    de, en = old_prompts()
-    corpus = json.loads((ROOT / "bench/corpus/saetze.json").read_text(encoding="utf-8"))["saetze"]
-    if "anna" in names:
-        d = HOME / "testsaetze" / "claude-Anna"
-        out["anna"] = ("de", [(load16(d / f"{i:02d}.wav"), t) for i, t in enumerate(de) if (d / f"{i:02d}.wav").exists()])
-    if "samantha" in names:
-        d = HOME / "testsaetze" / "claude-Samantha"
-        say_all("Samantha", en, d)
-        out["samantha"] = ("en", [(load16(d / f"{i:02d}.wav"), t) for i, t in enumerate(en) if (d / f"{i:02d}.wav").exists()])
+    for name, lang, voice in (("anna", "de", "Anna"), ("samantha", "en", "Samantha")):
+        if name in names:
+            texts = requests(lang)
+            wavs = synth(voice, texts)
+            out[name] = (lang, [(load16(w), t) for w, t in zip(wavs, texts)])
     if "thorsten" in names:
-        th = json.loads((ROOT / "bench/corpus/thorsten.json").read_text(encoding="utf-8"))
-        items = th["saetze"] if isinstance(th, dict) else th
-        d = ROOT / "samples/referenz/thorsten-de"
         pairs = []
-        for it in items:
-            f = d / f"{it['id']}.wav"
+        for it in load_corpus("thorsten"):
+            f = CORPUS / "thorsten-de" / f"{it['id']}.wav"
             if f.exists():
-                pairs.append((load16(f), it["text"] if "text" in it else it["de"]))
+                pairs.append((load16(f), it["de"]))
         out["thorsten"] = ("de", pairs)
-    for lang, sysname in (("de", "voxtral-de-de_female"), ("en", "voxtral-en-casual_female")):
-        key = f"korpus-{lang}"
+    corpus = load_corpus("sentences")
+    for lang in ("de", "en"):
+        key = f"corpus-{lang}"
         if key in names:
-            d = MESSDATEN / "kandidaten" / sysname
+            d = candidates() / f"{reference}-{lang}-butler"
             out[key] = (lang, [(load16(d / f"{c['id']}.wav"), c[lang]) for c in corpus if (d / f"{c['id']}.wav").exists()])
     return out
 
@@ -96,7 +67,8 @@ def canon(text: str, lang: str) -> list[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sets", default="anna,samantha,thorsten,korpus-de,korpus-en")
+    ap.add_argument("--sets", default="anna,samantha,thorsten,corpus-de,corpus-en")
+    ap.add_argument("--reference", default="qwen3tts", help="system whose recordings of the voice bench corpus are used")
     ap.add_argument("--beam", type=int, default=4)
     ap.add_argument("--weights", default="0,2,4")
     ap.add_argument("--files", default="app.py,README.md,notizen.txt")
@@ -111,10 +83,11 @@ def main() -> None:
     from argus_voice.vocab import booster_for
 
     model = from_pretrained("mlx-community/parakeet-tdt-0.6b-v3", dtype=mx.bfloat16)
-    data = sets(args.sets.split(","))
-    configs = [("gierig", None, 0.0)]
+    TEST_CLIPS.mkdir(parents=True, exist_ok=True)
+    data = sets(args.sets.split(","), args.reference)
+    configs = [("greedy", None, 0.0)]
     for w in [float(x) for x in args.weights.split(",")]:
-        configs.append((f"beam{args.beam}" + (f"+wörter{w:g}" if w else ""), args.beam, w))
+        configs.append((f"beam{args.beam}" + (f"+words{w:g}" if w else ""), args.beam, w))
 
     def run(audio, cfg):
         x = np.concatenate([audio, np.zeros(int(0.25 * 16000), np.float32)])
@@ -135,7 +108,9 @@ def main() -> None:
             cfg = DecodingConfig(decoding=Beam(beam_size=beam, booster=booster)) if booster is not None else \
                 DecodingConfig(decoding=Beam(beam_size=beam))
         for setname, (lang, pairs) in data.items():
-            run(pairs[0][0], cfg)  # aufwärmen
+            if not pairs:
+                continue
+            run(pairs[0][0], cfg)  # warm up
             refs, hyps, ms = [], [], []
             for audio, text in pairs:
                 hyp, t = run(audio, cfg)

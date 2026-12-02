@@ -73,6 +73,15 @@ designs a voice from a written description, here of a calm, deep and polite butl
 recording of a real person and does not imitate one. The file is part of this project and is
 distributed under its MIT License.
 
+## Measurement data
+
+### Thorsten-Voice recordings — `bench/corpus/thorsten-de/`
+
+40 sentences spoken by Thorsten Müller, from the Thorsten-Voice dataset `TV-44kHz-Full`, subset
+`TV-2021.02-Neutral` (<https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full>), released under
+CC0 1.0 (public domain dedication). Resampled to 24 kHz and trimmed; used only by the accent measure
+in `bench/`. Thanks to Thorsten Müller for making his voice freely available.
+
 ## Vendored code
 
 ### SpeechMOS (UTMOS22 port) — `bench/thirdparty/speechmos/`

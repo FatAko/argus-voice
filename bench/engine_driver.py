@@ -1,6 +1,6 @@
-"""Treiber für Messläufe: startet die Engine im Einspeise-Modus und spricht über ihren Socket mit ihr.
+"""Driver for measurement runs: starts the engine in injection mode and talks to it over its socket.
 
-Gemeinsame Grundlage für ``selbsttest.py`` (lokale Kette ohne Claude) und ``bench_claude.py`` (mit Claude Code).
+Shared by ``self_test.py`` (the local chain without Claude) and ``end_to_end.py`` (with Claude Code).
 """
 from __future__ import annotations
 
@@ -16,9 +16,10 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from paths import DATA, ROOT, TEST_CLIPS
+
 ENGINE = ROOT / "engine"
-PY = Path.home() / ".claude" / "argus-voice" / "venv" / "bin" / "python"
+PY = DATA / "venv" / "bin" / "python"
 
 
 class UnixHTTP(http.client.HTTPConnection):
@@ -53,7 +54,7 @@ class Engine:
         threading.Thread(target=self._read, daemon=True).start()
         ready = self.wait("ready", 240)
         if ready is None:
-            raise RuntimeError("Engine nicht bereit")
+            raise RuntimeError("engine not ready")
         self.ready = ready
         self.turn = 0
 
@@ -96,7 +97,7 @@ class Engine:
         call(self.sock, "/inject", {"path": str(path)})
 
     def reply(self, text: str, utterance: int | None = None, chunk_words: int = 3, delay: float = 0.0) -> str:
-        """Simuliert eine Antwort von Claude: Textstücke wie aus turn.step."""
+        """Simulates a reply of Claude: text pieces as turn.step delivers them."""
         self.turn += 1
         turn = f"sim{self.turn}"
         call(self.sock, "/turn/start", {"turn": turn, "utterance": utterance})
@@ -120,16 +121,14 @@ class Engine:
             self.proc.kill()
 
 
-if __name__ == "__main__":  # Rauchtest
-    clips = Path.home() / ".claude" / "argus-voice" / "testsaetze"
-    eng = Engine(*sys.argv[1:], "--mute-output", "--no-greeting", log_path=Path("/tmp/argus-voice-engine.log"))
+if __name__ == "__main__":  # smoke test
+    eng = Engine(*sys.argv[1:], "--mute-output", "--no-greeting", log_path=Path(tempfile.gettempdir()) / "argus-voice-engine.log")
     print("ready:", {k: v for k, v in eng.ready.items() if k != "_t"})
-    for lang, name, answer in (("de", "real", "In Tokio ist es gerade kurz nach drei Uhr morgens. Brauchst du sonst noch etwas?"),
-                               ("en", "real", "In Tokyo it is just after three in the morning. Anything else you need?")):
+    for lang, answer in (("de", "In Tokio ist es gerade kurz nach drei Uhr morgens. Brauchst du sonst noch etwas?"),
+                         ("en", "In Tokyo it is just after three in the morning. Anything else you need?")):
         eng.idle(20)
         eng.drain()
-        t_inj = time.monotonic()
-        eng.inject(clips / f"{lang}_{name}.wav")
+        eng.inject(TEST_CLIPS / f"{lang}_real.wav")
         u = eng.wait("utterance", 20)
         print(lang, "utterance:", {k: u.get(k) for k in ("text", "lang", "status", "decision_ms", "stt_ms", "p", "why", "ack")} if u else None)
         if not u:
@@ -139,7 +138,7 @@ if __name__ == "__main__":  # Rauchtest
             print("   confirmed after", c and c.get("confirm_ms"), "ms")
         turn = eng.reply(answer, utterance=u["id"], delay=0.8)
         a = eng.wait("reply_audio_start", 20, reply=turn)
-        print("   reply_audio_start:", a and a.get("latency_ms"), "ms after speech end")
+        print("   reply_audio_start:", a and a.get("latency_ms"), "ms after the end of speech")
         m = eng.wait("metrics", 30)
         if m:
             print("   metrics:", {k: v for k, v in m.items() if k.endswith("_ms")})

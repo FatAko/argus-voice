@@ -1,6 +1,6 @@
 {
- "_info": "40 Sätze aus Thorsten-Voice TV-2021.02-Neutral (CC0, Thorsten Müller), gutes Mikrofon, 3-8 s. Echte Aufnahmen in samples/referenz/thorsten-de.",
- "saetze": [
+ "_info": "40 sentences from the Thorsten-Voice dataset TV-44kHz-Full, subset TV-2021.02-Neutral (Thorsten Mueller, CC0 1.0), recorded with a good microphone, 3-8 s each. The recordings themselves (resampled to 24 kHz) are in bench/corpus/thorsten-de: a native German reference for the accent measure.",
+ "sentences": [
   {
    "id": "th01",
    "de": "Ihre Schale muss schwer sein, damit sie nicht schwimmen."

@@ -1,9 +1,9 @@
-"""Ende-zu-Ende-Kennzahlen neu gegen alt als Markdown-Tabelle, direkt aus den Messdateien (``runden.jsonl``).
+"""End-to-end measures of several runs side by side, as a Markdown table, straight from the round logs.
 
-    python bench/vergleich.py --neu <messung>/runden.jsonl --alt "Name=<runden.jsonl>" [--alt "Name=…"]
+    python bench/compare.py "argus-voice=bench/results/end_to_end/de-<time>/rounds.jsonl" "before=<rounds.jsonl>" [...]
 
-Alt und neu schreiben dieselben Felder je Runde (der Vorgänger hat sie eingeführt). Werkzeugrunden sind Runden mit
-Werkzeug-Ansage; „Claude“ ist immer der erste Ton von Claudes eigenen Worten.
+Each argument is ``name=path``. A round with at least one tool call counts as a tool round (``tools``); "Claude" is
+always the first sound of Claude's own words, not the acknowledgement.
 """
 from __future__ import annotations
 
@@ -26,23 +26,17 @@ def fmt(x: float | None) -> str:
     return "–" if x is None else f"{x:.0f} ms"
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--neu", required=True)
-    ap.add_argument("--alt", action="append", default=[], help="Name=Pfad zu runden.jsonl des Vorgängers")
-    args = ap.parse_args()
-    runs = [("argus-voice", rows(Path(args.neu)))]
-    for spec in args.alt:
-        name, path = spec.split("=", 1)
-        runs.append((name, rows(Path(path).expanduser())))
-
+def table(runs: list[tuple[str, list[dict]]]) -> str:
     def direct(rs):
-        return [r for r in rs if r.get("ansage_ms") is None]
+        return [r for r in rs if not r.get("tools")]
 
     def tools(rs):
-        return [r for r in rs if r.get("ansage_ms") is not None]
+        return [r for r in rs if r.get("tools")]
 
-    lines = ["| Kennzahl (Median) | " + " | ".join(n for n, _ in runs) + " |", "|---|" + "---|" * len(runs)]
+    def every(rs):
+        return rs
+
+    lines = ["| Measure (median) | " + " | ".join(n for n, _ in runs) + " |", "|---|" + "---|" * len(runs)]
 
     def row(label, pick, key):
         lines.append(f"| {label} | " + " | ".join(fmt(med(pick(rs), key)) for _, rs in runs) + " |")
@@ -50,17 +44,26 @@ def main() -> None:
     def n(pick):
         return " / ".join(str(len(pick(rs))) for _, rs in runs)
 
-    every = lambda rs: rs  # noqa: E731
-    row("Sprechende bis erster Laut (Quittung, Ansage oder Claude)", every, "erster_laut_ms")
-    row(f"Sprechende bis erster Ton von Claude, direkte Antworten (Runden: {n(direct)})", direct, "latenz_ms")
-    row(f"… Runden mit Werkzeugen (Runden: {n(tools)})", tools, "latenz_ms")
-    row("Sprechende bis Werkzeug-Ansage", tools, "ansage_ms")
-    row("Sprechende bis Entscheidung „fertig“", every, "ende_bis_entscheidung_ms")
-    row("Entscheidung bis Turn-Start", every, "entscheidung_bis_turn_ms")
-    row("Turn-Start bis erster Text, direkte Antworten (Denkzeit des Modells)", direct, "turn_bis_erster_text_ms")
-    row("erster Text bis erster Satz, direkte Antworten", direct, "erster_text_bis_satz_ms")
-    row("erster Satz bis Ton, direkte Antworten", direct, "satz_bis_ton_ms")
-    print("\n".join(lines))
+    row("end of speech to first sound (acknowledgement or Claude)", every, "first_sound_ms")
+    row(f"end of speech to Claude's first sound, direct answers (rounds: {n(direct)})", direct, "latency_ms")
+    row(f"... rounds with tools (rounds: {n(tools)})", tools, "latency_ms")
+    row("end of speech to the decision \"finished\"", every, "end_to_decision_ms")
+    row("decision to turn start", every, "decision_to_turn_ms")
+    row("turn start to first text, direct answers (the model's thinking time)", direct, "turn_to_first_text_ms")
+    row("first text to first sentence, direct answers", direct, "first_text_to_sentence_ms")
+    row("first sentence to sound, direct answers", direct, "sentence_to_sound_ms")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("runs", nargs="+", help="name=path to a rounds.jsonl")
+    args = ap.parse_args()
+    runs = []
+    for spec in args.runs:
+        name, path = spec.split("=", 1)
+        runs.append((name, rows(Path(path).expanduser())))
+    print(table(runs))
 
 
 if __name__ == "__main__":

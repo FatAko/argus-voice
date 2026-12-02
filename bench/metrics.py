@@ -1,32 +1,55 @@
-"""Gelernte Qualitätsmaße für den Hörprüfstand (alle lokal, CPU, zusammen rund 0,6 GB).
+"""Learned quality measures for the voice bench (all local, on the CPU, about 0.6 GB together).
 
-| Maß | Modell | Was es misst | Lizenz |
+| measure | model | what it measures | license |
 |---|---|---|---|
-| ``utmos`` | UTMOS22 strong (SpeechMOS-Port, wav2vec2-base) | geschätzte Natürlichkeit 1–5 (MOS), trainiert auf Hörurteilen zu Sprachsynthese | MIT |
-| ``dnsmos_*`` | DNSMOS P.835 + P.808 (Microsoft, ONNX) | Signal, Hintergrund, Gesamt: Artefakte, Rauschen, Verzerrung (keine Natürlichkeit) | CC-BY-4.0 |
-| ``lid_*`` | VoxLingua107 ECAPA (SpeechBrain) | Sprach-ID: ``lid_logodds`` = log p(Zielsprache) − log p(andere Sprache); fällt mit fremdem Akzent | Apache-2.0 |
-| Sprecher | ECAPA VoxCeleb (SpeechBrain) | 192-d Sprecher-Einbettung: Konstanz der Stimme über Sätze, Nähe zu Referenzen | Apache-2.0 |
+| ``utmos`` | UTMOS22 strong (SpeechMOS port, wav2vec2-base) | estimated naturalness 1-5 (MOS), trained on listener ratings of speech synthesis | MIT |
+| ``dnsmos_*`` | DNSMOS P.835 + P.808 (Microsoft, ONNX) | signal, background, overall: artifacts, noise, distortion (not naturalness) | CC-BY-4.0 |
+| ``lid_*`` | VoxLingua107 ECAPA (SpeechBrain) | language ID: ``lid_logodds`` = log p(target language) - log p(other language); falls with a foreign accent | Apache-2.0 |
+| speaker | ECAPA VoxCeleb (SpeechBrain) | 192-d speaker embedding: consistency of the voice across sentences | Apache-2.0 |
 
-Einzelsätze streuen bei allen Schätzern stark; aussagekräftig sind Mittelwerte je System über alle Sätze (mit
-Bootstrap-Konfidenzintervall, siehe ``bericht.py``).
+Single sentences scatter a lot with every estimator; meaningful are the means per system over all sentences (with a
+bootstrap confidence interval, see ``voice_report.py``). ``python bench/metrics.py`` downloads the models once.
 """
 from __future__ import annotations
 
 import sys
+import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
-MODELS = Path.home() / ".claude" / "argus-voice" / "bench-models"
-HF = Path.home() / ".cache" / "huggingface" / "hub"
+from paths import MODELS, ROOT
+
+DOWNLOADS = {
+    "utmos22_strong_step7459_v1.pt": "https://github.com/tarepan/SpeechMOS/releases/download/v1.0.0/utmos22_strong_step7459_v1.pt",
+    "sig_bak_ovr.onnx": "https://github.com/microsoft/DNS-Challenge/raw/master/DNSMOS/DNSMOS/sig_bak_ovr.onnx",
+    "model_v8.onnx": "https://github.com/microsoft/DNS-Challenge/raw/master/DNSMOS/DNSMOS/model_v8.onnx",
+}
+SPEECHBRAIN = ("speechbrain/lang-id-voxlingua107-ecapa", "speechbrain/spkrec-ecapa-voxceleb")
+
+
+def fetch_models() -> None:
+    """Downloads the quality models that are missing (UTMOS, DNSMOS into the models folder; SpeechBrain from HF)."""
+    from huggingface_hub import snapshot_download
+
+    MODELS.mkdir(parents=True, exist_ok=True)
+    for name, url in DOWNLOADS.items():
+        target = MODELS / name
+        if not target.exists():
+            print(f"downloading {name} ...", flush=True)
+            urllib.request.urlretrieve(url, target)
+    for repo in SPEECHBRAIN:
+        snapshot_download(repo)
 
 
 def _snapshot(repo: str) -> Path:
-    base = HF / ("models--" + repo.replace("/", "--")) / "snapshots"
-    snaps = sorted(base.iterdir(), key=lambda p: p.stat().st_mtime)
-    return snaps[-1]
+    from huggingface_hub import snapshot_download
+
+    try:  # no network needed once the model is in the cache
+        return Path(snapshot_download(repo, local_files_only=True))
+    except Exception:
+        return Path(snapshot_download(repo))
 
 
 # ------------------------------------------------------------------------------------------ UTMOS
@@ -56,7 +79,7 @@ def utmos(audio16: np.ndarray) -> float:
 # ------------------------------------------------------------------------------------------ DNSMOS
 _P835 = None
 _P808 = None
-_SEG = 144160  # 9,01 s bei 16 kHz
+_SEG = 144160  # 9.01 s at 16 kHz
 
 
 def _dnsmos_sessions():
@@ -81,10 +104,10 @@ def _melspec_p808(audio: np.ndarray) -> np.ndarray:
 
 
 def dnsmos(audio16: np.ndarray) -> dict:
-    """DNSMOS wie ``dnsmos_local.py`` (nicht personalisiert): Mittel über 9-s-Fenster mit 1 s Versatz."""
+    """DNSMOS as in ``dnsmos_local.py`` (not personalized): mean over 9 s windows with 1 s hops."""
     p835, p808 = _dnsmos_sessions()
     audio = audio16.astype(np.float32)
-    while len(audio) < _SEG:  # kurze Aufnahmen wie im Original wiederholen
+    while len(audio) < _SEG:  # repeat short recordings, as the original does
         audio = np.concatenate([audio, audio16.astype(np.float32)])
     num_hops = int(np.floor(len(audio) / 16000) - 9.01) + 1
     sig, bak, ovr, p808v = [], [], [], []
@@ -103,7 +126,7 @@ def dnsmos(audio16: np.ndarray) -> dict:
             "dnsmos_ovr": round(float(np.mean(ovr)), 3), "dnsmos_p808": round(float(np.mean(p808v)), 3)}
 
 
-# ------------------------------------------------------------------------------------------ Sprach-ID
+# ------------------------------------------------------------------------------------------ language ID
 @lru_cache(maxsize=1)
 def _lid():
     from speechbrain.inference.classifiers import EncoderClassifier
@@ -121,7 +144,7 @@ def lid(audio16: np.ndarray, lang: str) -> dict:
     model, idx = _lid()
     with torch.inference_mode():
         out = model.classify_batch(torch.from_numpy(audio16.astype(np.float32))[None])
-    logp = out[0][0].numpy()  # log-Wahrscheinlichkeiten über 107 Sprachen
+    logp = out[0][0].numpy()  # log probabilities over 107 languages
     logp = logp - np.logaddexp.reduce(logp)
     other = "en" if lang == "de" else "de"
     return {"lid_p": round(float(np.exp(logp[idx[lang]])), 4),
@@ -129,7 +152,7 @@ def lid(audio16: np.ndarray, lang: str) -> dict:
             "lid_top": model.hparams.label_encoder.decode_ndim(int(np.argmax(logp))).split(":")[0]}
 
 
-# ------------------------------------------------------------------------------------------ Sprecher
+# ------------------------------------------------------------------------------------------ speaker
 @lru_cache(maxsize=1)
 def _spk():
     from speechbrain.inference.speaker import EncoderClassifier
@@ -145,3 +168,7 @@ def speaker_embedding(audio16: np.ndarray) -> np.ndarray:
         emb = _spk().encode_batch(torch.from_numpy(audio16.astype(np.float32))[None])
     v = emb[0, 0].numpy().astype(np.float32)
     return v / (np.linalg.norm(v) + 1e-9)
+
+
+if __name__ == "__main__":
+    fetch_models()

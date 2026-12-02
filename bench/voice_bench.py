@@ -1,21 +1,20 @@
-"""Hörprüfstand: misst Sprachausgabe-Kandidaten objektiv, Satz für Satz, gegen dieselben Testsätze.
+"""Voice bench: measures speech synthesis objectively, sentence by sentence, on the same test sentences.
 
-    python bench/pruefstand.py ~/.claude/argus-voice/kandidaten/<system> [...] --lang de [--metrics wer,prosodie,signal]
+    python bench/voice_bench.py <candidates>/<system> [...] --lang de [--metrics wer,prosody,signal,...]
 
-Jedes Verzeichnis enthält ``<id>.wav`` zu den Sätzen aus ``bench/corpus/saetze.json`` (Sprache ``--lang``).
-Ergebnisse je System: ``<verzeichnis>/messung.json`` (je Satz und zusammengefasst). Eine Übersicht über alle
-gemessenen Systeme schreibt ``bench/bericht.py``.
+Every folder holds ``<id>.wav`` for the sentences of ``bench/corpus/sentences.json`` (language ``--lang``). The result
+per system goes to ``<folder>/measurement.json`` (per sentence and summarized); ``voice_report.py`` builds the overview
+of all measured systems.
 
-Messgrößen (je Satz, dann Median über alle Sätze):
+Measures (per sentence, then the median over all sentences):
 
-- ``wer``: Verständlichkeit. Parakeet TDT v3 erkennt die Aufnahme wieder; Wortfehlerrate gegen den Text, nach
-  Normalisierung (Kleinschreibung, Satzzeichen weg, Ziffern ausgeschrieben).
-- ``prosodie``: Satzmelodie und Tempo mit Praat (parselmouth): Tonhöhenumfang in Halbtönen (5. bis 95. Perzentil),
-  Tonhöhen-Bewegung (Standardabweichung der Halbtonschritte je 10 ms), Silben je Sekunde Sprechzeit, Anteil Pausen.
-  Natürliche Sprache hat typisch 6 bis 12 Halbtöne Umfang; monotone Synthese liegt deutlich darunter.
-- ``signal``: Pegel der Sprachabschnitte (dBFS), Übersteuerung, Bandbreite (95-%-Energiegrenze in kHz),
-  Stille am Anfang.
-- weitere Messgrößen (MOS-Schätzer, Muttersprachlichkeit) hängen sich über ``METRICS`` an.
+- ``wer``: intelligibility. Parakeet TDT v3 recognizes the recording again; word error rate against the text after
+  normalization (lower case, no punctuation, numbers spelled out), plus the character error rate without spaces.
+- ``prosody``: melody and tempo with Praat (parselmouth): pitch range in semitones (5th to 95th percentile), pitch
+  movement (standard deviation of the semitone steps per 10 ms), syllables per second of speaking time, share of
+  pauses. Natural speech typically spans 6 to 12 semitones; monotonous synthesis stays clearly below.
+- ``signal``: level of the speech parts (dBFS), clipping, bandwidth (99.5 % energy bound in kHz), leading silence.
+- ``utmos``, ``dnsmos``, ``lid``, ``speaker``: learned quality measures, see ``metrics.py``.
 """
 from __future__ import annotations
 
@@ -30,14 +29,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-CORPUS = ROOT / "bench" / "corpus" / "saetze.json"
-
-
-def load_corpus(name: str = "saetze") -> list[dict]:
-    path = ROOT / "bench" / "corpus" / f"{name}.json"
-    return json.loads(path.read_text(encoding="utf-8"))["saetze"]
+from paths import load_corpus
 
 
 def load_wav(path: Path, rate: int | None = None) -> tuple[np.ndarray, int]:
@@ -51,7 +43,7 @@ def load_wav(path: Path, rate: int | None = None) -> tuple[np.ndarray, int]:
     return audio.astype(np.float32), sr
 
 
-# ------------------------------------------------------------------------------------------ Verständlichkeit
+# ------------------------------------------------------------------------------------------ intelligibility
 _ASR = None
 
 
@@ -95,7 +87,7 @@ _MONTHS_DE = "januar|februar|märz|april|mai|juni|juli|august|september|oktober|
 
 
 def _canon_numbers(text: str, lang: str) -> str:
-    """Schreibweisen, die die Erkennung für gesprochene Zahlen wählt, auf die ausgeschriebene Form bringen."""
+    """Brings the spellings the recognizer chooses for spoken numbers into the spelled-out form."""
     from num2words import num2words
 
     def w(n: int, **kw) -> str:
@@ -105,9 +97,9 @@ def _canon_numbers(text: str, lang: str) -> str:
             return str(n)
 
     if lang == "de":
-        # „18:57 Uhr“ -> „achtzehn Uhr siebenundfünfzig“
+        # "18:57 Uhr" -> "achtzehn Uhr siebenundfünfzig"
         text = re.sub(r"\b(\d{1,2}):(\d{2})\s*Uhr", lambda m: f"{w(int(m[1]))} Uhr {w(int(m[2]))}", text)
-        # „14. November“ -> „vierzehnten November“ (Datum nach „den“/„am“ steht im Dativ/Akkusativ)
+        # "14. November" -> "vierzehnten November" (a date after "den"/"am" is dative/accusative)
         text = re.sub(rf"\b(\d{{1,2}})\.\s*(?=({_MONTHS_DE}))",
                       lambda m: w(int(m[1]), to="ordinal") + "n ", text, flags=re.I)
         text = re.sub(r"\b(\d{1,3}(?:\.\d{3})+)\b", lambda m: m[1].replace(".", ""), text)  # 3.000 -> 3000
@@ -135,7 +127,7 @@ def metric_wer(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
     ref_w, hyp_w = norm_words(text, lang), norm_words(hyp, lang)
     if not ref_w:
         return {"asr": hyp}
-    # Komposita: „fünfhundertzehn“ gegen „fünfhundert zehn“ ist kein Hörfehler -> CER ohne Leerzeichen als Zweitwert
+    # compounds: "fünfhundertzehn" against "fünfhundert zehn" is no listening error -> CER without spaces as well
     wer = jiwer.wer(" ".join(ref_w), " ".join(hyp_w) or "∅")
     cer = jiwer.cer("".join(ref_w), "".join(hyp_w) or "∅")
     return {"asr": hyp, "wer": round(wer, 4), "cer": round(cer, 4)}
@@ -147,12 +139,12 @@ def load_resampled(audio: np.ndarray, sr: int, rate: int) -> np.ndarray:
     return soxr.resample(audio, sr, rate).astype(np.float32)
 
 
-# ------------------------------------------------------------------------------------------ Prosodie
+# ------------------------------------------------------------------------------------------ prosody
 def syllables(text: str) -> int:
     return len(re.findall(r"[aeiouyäöü]+", text.lower()))
 
 
-def metric_prosodie(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
+def metric_prosody(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
     import parselmouth
 
     snd = parselmouth.Sound(audio.astype(np.float64), sampling_frequency=sr)
@@ -163,16 +155,16 @@ def metric_prosodie(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
     if len(voiced) >= 10:
         st = 12 * np.log2(voiced / np.median(voiced))
         out["f0_median_hz"] = round(float(np.median(voiced)), 1)
-        out["f0_umfang_ht"] = round(float(np.percentile(st, 95) - np.percentile(st, 5)), 2)
-        # Bewegung: Halbtonschritte zwischen benachbarten stimmhaften 10-ms-Rahmen
+        out["f0_range_st"] = round(float(np.percentile(st, 95) - np.percentile(st, 5)), 2)
+        # movement: semitone steps between neighbouring voiced 10 ms frames
         idx = np.where(f0 > 0)[0]
         steps = []
         for a, b in zip(idx[:-1], idx[1:]):
             if b == a + 1:
                 steps.append(12 * np.log2(f0[b] / f0[a]))
         if steps:
-            out["f0_bewegung_ht"] = round(float(np.std(steps)), 3)
-    # Sprechzeit über Intensität: Rahmen über (Spitze - 30 dB) zählen als Sprache
+            out["f0_motion_st"] = round(float(np.std(steps)), 3)
+    # speaking time from the intensity: frames above (peak - 30 dB) count as speech
     inten = snd.to_intensity(minimum_pitch=75, time_step=0.01)
     db = inten.values[0]
     if len(db):
@@ -180,17 +172,17 @@ def metric_prosodie(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
         speech_s = float(active.sum()) * 0.01
         total_s = len(audio) / sr
         if speech_s > 0.2:
-            out["silben_pro_s"] = round(syllables(text) / speech_s, 2)
-        # Pausen im Inneren: zwischen erstem und letztem aktiven Rahmen
+            out["syllables_per_s"] = round(syllables(text) / speech_s, 2)
+        # inner pauses: between the first and the last active frame
         nz = np.where(active)[0]
         if len(nz) > 1:
             inner = active[nz[0]: nz[-1] + 1]
-            out["pausenanteil"] = round(float(1 - inner.mean()), 3)
-        out["dauer_s"] = round(total_s, 2)
+            out["pause_share"] = round(float(1 - inner.mean()), 3)
+        out["duration_s"] = round(total_s, 2)
     return out
 
 
-# ------------------------------------------------------------------------------------------ Signal
+# ------------------------------------------------------------------------------------------ signal
 def metric_signal(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
     n = len(audio) // 480 * 480
     frames = audio[:n].reshape(-1, 480)
@@ -202,8 +194,8 @@ def metric_signal(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
     spec = np.abs(np.fft.rfft(audio * np.hanning(len(audio)))) ** 2
     cum = np.cumsum(spec) / (spec.sum() + 1e-12)
     bw = float(np.searchsorted(cum, 0.995)) / len(cum) * sr / 2 / 1000
-    return {"pegel_dbfs": round(level, 1), "uebersteuert": round(clip, 5), "bandbreite_khz": round(bw, 2),
-            "stille_anfang_ms": round(first * 1000)}
+    return {"level_dbfs": round(level, 1), "clipped": round(clip, 5), "bandwidth_khz": round(bw, 2),
+            "leading_silence_ms": round(first * 1000)}
 
 
 def _audio16(audio: np.ndarray, sr: int) -> np.ndarray:
@@ -211,31 +203,31 @@ def _audio16(audio: np.ndarray, sr: int) -> np.ndarray:
 
 
 def metric_utmos(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
-    from metriken import utmos
+    from metrics import utmos
 
     return {"utmos": round(utmos(_audio16(audio, sr)), 3)}
 
 
 def metric_dnsmos(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
-    from metriken import dnsmos
+    from metrics import dnsmos
 
     return dnsmos(_audio16(audio, sr))
 
 
 def metric_lid(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
-    from metriken import lid
+    from metrics import lid
 
     return lid(_audio16(audio, sr), lang)
 
 
-def metric_sprecher(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
-    from metriken import speaker_embedding
+def metric_speaker(audio: np.ndarray, sr: int, text: str, lang: str) -> dict:
+    from metrics import speaker_embedding
 
     return {"_spk": speaker_embedding(_audio16(audio, sr)).round(5).tolist()}
 
 
-METRICS = {"wer": metric_wer, "prosodie": metric_prosodie, "signal": metric_signal, "utmos": metric_utmos,
-           "dnsmos": metric_dnsmos, "lid": metric_lid, "sprecher": metric_sprecher}
+METRICS = {"wer": metric_wer, "prosody": metric_prosody, "signal": metric_signal, "utmos": metric_utmos,
+           "dnsmos": metric_dnsmos, "lid": metric_lid, "speaker": metric_speaker}
 
 
 def summarize(per: dict[str, dict]) -> dict:
@@ -244,23 +236,23 @@ def summarize(per: dict[str, dict]) -> dict:
     for k in keys:
         vals = [v[k] for v in per.values() if isinstance(v.get(k), (int, float))]
         if vals:
-            out[k] = {"median": round(statistics.median(vals), 4), "mittel": round(statistics.fmean(vals), 4),
+            out[k] = {"median": round(statistics.median(vals), 4), "mean": round(statistics.fmean(vals), 4),
                       "n": len(vals)}
-    # Konstanz der Stimme: mittlere Kosinus-Ähnlichkeit jedes Satzes zum Mittel aller Sätze
+    # consistency of the voice: mean cosine similarity of every sentence to the mean of all sentences
     embs = [np.array(v["_spk"]) for v in per.values() if "_spk" in v]
     if len(embs) >= 3:
         m = np.mean(embs, axis=0)
         m /= np.linalg.norm(m) + 1e-9
         sims = [float(e @ m) for e in embs]
-        out["sprecher_konstanz"] = {"median": round(statistics.median(sims), 4), "mittel": round(statistics.fmean(sims), 4),
-                                    "n": len(sims)}
+        out["speaker_consistency"] = {"median": round(statistics.median(sims), 4), "mean": round(statistics.fmean(sims), 4),
+                                      "n": len(sims)}
     return out
 
 
-def measure_dir(d: Path, lang: str, metrics: list[str], corpus: list[dict]) -> dict:
-    result_file = d / "messung.json"
+def measure_dir(d: Path, lang: str, metrics: list[str], corpus: list[dict], corpus_name: str = "sentences") -> dict:
+    result_file = d / "measurement.json"
     old = json.loads(result_file.read_text(encoding="utf-8")) if result_file.exists() else {}
-    per: dict[str, dict] = old.get("saetze", {})
+    per: dict[str, dict] = old.get("sentences", {})
     for item in corpus:
         wav = d / f"{item['id']}.wav"
         if not wav.exists():
@@ -270,10 +262,10 @@ def measure_dir(d: Path, lang: str, metrics: list[str], corpus: list[dict]) -> d
         for m in metrics:
             try:
                 row.update(METRICS[m](audio, sr, item[lang], lang))
-            except Exception as exc:  # eine Messgröße darf den Lauf nicht beenden
-                row[f"{m}_fehler"] = f"{type(exc).__name__}: {exc}"
-    res = {"system": d.name, "sprache": lang, "gemessen": time.strftime("%Y-%m-%d %H:%M"), "saetze": per,
-           "zusammen": summarize(per)}
+            except Exception as exc:  # one measure must not end the run
+                row[f"{m}_error"] = f"{type(exc).__name__}: {exc}"
+    res = {"system": d.name, "lang": lang, "corpus": corpus_name, "measured": time.strftime("%Y-%m-%d %H:%M"),
+           "sentences": per, "summary": summarize(per)}
     result_file.write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
     return res
 
@@ -282,15 +274,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("dirs", nargs="+")
     ap.add_argument("--lang", choices=["de", "en"], required=True)
-    ap.add_argument("--metrics", default="wer,prosodie,signal,utmos,dnsmos,lid,sprecher")
-    ap.add_argument("--corpus", default="saetze", help="Name in bench/corpus/ (saetze, thorsten)")
+    ap.add_argument("--metrics", default="wer,prosody,signal,utmos,dnsmos,lid,speaker")
+    ap.add_argument("--corpus", default="sentences", help="name in bench/corpus/ (sentences, thorsten)")
     args = ap.parse_args()
     corpus = load_corpus(args.corpus)
     metrics = [m.strip() for m in args.metrics.split(",") if m.strip()]
     for name in args.dirs:
-        res = measure_dir(Path(name), args.lang, metrics, corpus)
-        z = res["zusammen"]
-        show = {k: v["median"] for k, v in z.items()}
+        res = measure_dir(Path(name), args.lang, metrics, corpus, args.corpus)
+        show = {k: v["median"] for k, v in res["summary"].items()}
         print(res["system"], json.dumps(show, ensure_ascii=False), flush=True)
 
 

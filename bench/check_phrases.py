@@ -1,31 +1,25 @@
-"""Den Vorrat geprüfter Sätze nachprüfen: Hört Parakeet genau den Satz, und folgt nach einer Pause noch ein Laut?
+"""Checks the cache of checked phrases again: does Parakeet hear exactly the phrase, and does a sound follow a pause?
 
-    python bench/pruefe_vorrat.py [--backend mixed]
+    python bench/check_phrases.py
 """
 from __future__ import annotations
 
-import argparse
 import sys
-from pathlib import Path
 
 import numpy as np
 import soxr
 
-ROOT = Path(__file__).resolve().parent.parent
+from paths import ROOT
+
 sys.path.insert(0, str(ROOT / "engine"))
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", default="mixed")
-    args = ap.parse_args()
     from argus_voice.__main__ import build_voice, state_dir
     from argus_voice.ack import Acknowledger, clip_problem
     from argus_voice.asr import ParakeetASR
 
-    ns = argparse.Namespace(backend=args.backend, voice_de=None, voice_en=None, model_de=None, model_en=None,
-                            tts_device="metal")
-    voice = build_voice(ns)
+    voice = build_voice()
     ack = Acknowledger(voice, asr=None, state_dir=state_dir(), enabled=True)
     ack.ready.wait(900)
     asr = ParakeetASR()
@@ -36,8 +30,8 @@ def main() -> None:
         problem = clip_problem(audio, rate, phrase, heard)
         if problem:
             bad += 1
-            print(f"{lang} {phrase!r}: {problem} | gehört: {heard!r}", flush=True)
-    print(f"{bad} von {len(ack.clips)} Sätzen auffällig")
+            print(f"{lang} {phrase!r}: {problem} | heard: {heard!r}", flush=True)
+    print(f"{bad} of {len(ack.clips)} phrases conspicuous")
 
 
 if __name__ == "__main__":

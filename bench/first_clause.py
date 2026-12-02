@@ -1,21 +1,24 @@
-"""Erster Halbsatz mit und ohne Komma am Ende: Hört die Stimme sauber auf, und klingt es weiterführend?
+"""The first clause with and without a comma at the end: does the voice stop cleanly, and does it sound unfinished?
 
-    python bench/halbsatz.py [--backend mixed] [--takes 3]
+    python bench/first_clause.py [--takes 3] [--out file.json]
 
-Je Halbsatz und Fassung: Dauer, ob Parakeet genau die Wörter wiedererkennt (sonst hat die Stimme etwas angehängt oder
-verschluckt), und der Tonhöhenverlauf am Ende (Halbtöne, letzte 300 ms gegen die 300 ms davor; steigend oder flach
-klingt weiterführend, deutlich fallend klingt nach Satzende).
+The sentence splitter hands the first clause of a reply to the voice early, at its first comma, so that the first
+sound comes sooner. Per clause and variant this measures: duration, whether Parakeet recognizes exactly the words
+(otherwise the voice added or swallowed something), and the pitch at the end (semitones, the last 300 ms against the
+300 ms before; rising or flat sounds like more is coming, clearly falling sounds like the end of a sentence).
 """
 from __future__ import annotations
 
 import argparse
+import json
 import statistics
 import sys
 from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+from paths import ROOT
+
 sys.path.insert(0, str(ROOT / "engine"))
 
 CLAUSES = {
@@ -48,7 +51,6 @@ def tail_slope(audio: np.ndarray, rate: int) -> float | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", default="mixed")
     ap.add_argument("--takes", type=int, default=3)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
@@ -59,35 +61,31 @@ def main() -> None:
     from argus_voice.speech import normalize
     from argus_voice.turn import words_of
 
-    ns = argparse.Namespace(backend=args.backend, voice_de=None, voice_en=None, model_de=None, model_en=None,
-                            tts_device="metal")
-    voice = build_voice(ns)
+    voice = build_voice()
     asr = ParakeetASR()
+    rate = voice.sample_rate
     rows = []
     for lang, clauses in CLAUSES.items():
-        rate = voice.rate_for(lang) if hasattr(voice, "rate_for") else voice.sample_rate
         for text in clauses:
-            for variant, t in (("ohne Komma", text), ("mit Komma", text + ",")):
-                for k in range(args.takes):
-                    audio = np.concatenate(list(voice.stream(normalize(t, lang), lang, None, first=True)) or [np.zeros(1, np.float32)])
+            for variant, t in (("without comma", text), ("with comma", text + ",")):
+                for _ in range(args.takes):
+                    audio = np.concatenate(list(voice.stream(normalize(t, lang), lang, None)) or [np.zeros(1, np.float32)])
                     heard = asr.transcribe(soxr.resample(audio, rate, 16000).astype(np.float32)).text
                     exact = words_of(heard) == words_of(normalize(text, lang))
-                    rows.append({"lang": lang, "text": text, "variante": variant, "dauer": len(audio) / rate,
-                                 "exakt": exact, "gehört": heard, "ende_ht": tail_slope(audio, rate)})
-                    print(f"{lang} {variant:10s} {len(audio) / rate:4.2f} s exakt={exact!s:5s} Ende "
-                          f"{rows[-1]['ende_ht'] if rows[-1]['ende_ht'] is None else round(rows[-1]['ende_ht'], 1)} HT | {heard}",
-                          flush=True)
+                    rows.append({"lang": lang, "text": text, "variant": variant, "duration": len(audio) / rate,
+                                 "exact": exact, "heard": heard, "end_st": tail_slope(audio, rate)})
+                    end = rows[-1]["end_st"]
+                    print(f"{lang} {variant:13s} {len(audio) / rate:4.2f} s exact={exact!s:5s} end "
+                          f"{end if end is None else round(end, 1)} st | {heard}", flush=True)
     print()
     for lang in CLAUSES:
-        for variant in ("ohne Komma", "mit Komma"):
-            rs = [r for r in rows if r["lang"] == lang and r["variante"] == variant]
-            slopes = [r["ende_ht"] for r in rs if r["ende_ht"] is not None]
-            print(f"{lang} {variant:10s}: exakt {sum(r['exakt'] for r in rs)}/{len(rs)}, Dauer Median "
-                  f"{statistics.median(r['dauer'] for r in rs):.2f} s, Tonhöhe am Ende Median "
-                  f"{statistics.median(slopes):+.1f} HT" if slopes else "")
+        for variant in ("without comma", "with comma"):
+            rs = [r for r in rows if r["lang"] == lang and r["variant"] == variant]
+            slopes = [r["end_st"] for r in rs if r["end_st"] is not None]
+            print(f"{lang} {variant:13s}: exact {sum(r['exact'] for r in rs)}/{len(rs)}, duration median "
+                  f"{statistics.median(r['duration'] for r in rs):.2f} s, pitch at the end median "
+                  f"{statistics.median(slopes):+.1f} st" if slopes else "")
     if args.out:
-        import json
-
         Path(args.out).write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

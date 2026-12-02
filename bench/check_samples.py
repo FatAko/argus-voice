@@ -1,9 +1,9 @@
-"""Hörproben ganzer Antworten nachprüfen: Hört Parakeet genau den gesprochenen Text, und gibt es auffällige Pausen?
+"""Checks the listening samples of whole replies: does Parakeet hear exactly the spoken text, and are there odd pauses?
 
-    python bench/pruefe_hoerproben.py [--dir samples/neu]
+    python bench/check_samples.py [--dir samples]
 
-Je Datei: Dauer, längste Pause (unter −45 dBFS), Wortfehler gegen den Text, den die Engine gesprochen hat
-(``bench/gespraech.py`` nach Zerleger, Sprechbarmachen und Normalisierung).
+Per file: duration, longest pause (below -45 dBFS), word error rate against the text the engine spoke
+(``conversation_samples.py`` after the sentence splitter, making it speakable and normalization).
 """
 from __future__ import annotations
 
@@ -15,16 +15,16 @@ import numpy as np
 import soundfile as sf
 import soxr
 
-ROOT = Path(__file__).resolve().parent.parent
+from paths import ROOT
+
 sys.path.insert(0, str(ROOT / "engine"))
-sys.path.insert(0, str(ROOT / "bench"))
 
 
 def longest_pause(audio: np.ndarray, rate: int, floor_db: float = -45.0) -> float:
     hop = int(0.01 * rate)
     frames = [audio[i:i + hop] for i in range(0, len(audio) - hop, hop)]
     quiet = [20 * np.log10(np.sqrt(np.mean(f ** 2)) + 1e-9) < floor_db for f in frames]
-    # Stille am Anfang und Ende zählt nicht
+    # silence at the start and the end does not count
     while quiet and quiet[0]:
         quiet.pop(0)
     while quiet and quiet[-1]:
@@ -38,7 +38,7 @@ def longest_pause(audio: np.ndarray, rate: int, floor_db: float = -45.0) -> floa
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=str(ROOT / "samples" / "neu"))
+    ap.add_argument("--dir", default=str(ROOT / "samples"))
     args = ap.parse_args()
     import jiwer
 
@@ -46,25 +46,24 @@ def main() -> None:
     from argus_voice.chunker import SentenceChunker
     from argus_voice.speakable import CodeFenceFilter, speakable
     from argus_voice.speech import normalize
-    from gespraech import ANTWORTEN
-    from pruefstand import norm_words
+    from conversation_samples import FOLDERS, REPLIES
+    from voice_bench import norm_words
 
     asr = ParakeetASR()
-    texts = {(("deutsch" if lang == "de" else "englisch"), name): (lang, text)
-             for lang, items in ANTWORTEN.items() for name, text in items}
-    for (folder, name), (lang, text) in texts.items():
-        f = Path(args.dir) / folder / f"{name}.wav"
-        if not f.exists():
-            continue
-        audio, rate = sf.read(str(f), dtype="float32")
-        fence, chunker = CodeFenceFilter(), SentenceChunker(first_clause_words=4)
-        spoken = [speakable(s, lang) for s in chunker.feed(fence.feed(text) + fence.flush()) + chunker.flush()]
-        ref = " ".join(norm_words(normalize(" ".join(x for x in spoken if x), lang), lang))
-        heard = asr.transcribe(soxr.resample(audio, rate, 16000).astype(np.float32)).text
-        hyp = " ".join(norm_words(heard, lang)) or "∅"
-        wer = jiwer.wer(ref, hyp)
-        print(f"{folder}/{name}: {len(audio) / rate:4.1f} s, längste Pause {longest_pause(audio, rate):.2f} s, "
-              f"WER {wer * 100:4.1f} % | {heard}", flush=True)
+    for lang, items in REPLIES.items():
+        for name, text in items:
+            f = Path(args.dir) / FOLDERS[lang] / f"{name}.wav"
+            if not f.exists():
+                continue
+            audio, rate = sf.read(str(f), dtype="float32")
+            fence, chunker = CodeFenceFilter(), SentenceChunker(first_clause_words=4)
+            spoken = [speakable(s, lang) for s in chunker.feed(fence.feed(text) + fence.flush()) + chunker.flush()]
+            ref = " ".join(norm_words(normalize(" ".join(x for x in spoken if x), lang), lang))
+            heard = asr.transcribe(soxr.resample(audio, rate, 16000).astype(np.float32)).text
+            hyp = " ".join(norm_words(heard, lang)) or "∅"
+            wer = jiwer.wer(ref, hyp)
+            print(f"{FOLDERS[lang]}/{name}: {len(audio) / rate:4.1f} s, longest pause {longest_pause(audio, rate):.2f} s, "
+                  f"WER {wer * 100:4.1f} % | {heard}", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,31 +1,28 @@
-"""Akzentmaß: Wie nah ist die Aussprache einer Stimme an einem Muttersprachler, der denselben Satz spricht?
+"""Accent measure: how close is the pronunciation of a voice to a native speaker saying the same sentence?
 
-    python bench/akzent.py ~/.claude/argus-voice/kandidaten-thorsten/<system> [...] [--ref samples/referenz/thorsten-de] [--layers 8,12,16]
+    python bench/accent.py <candidates-thorsten>/<system> [...] [--ref bench/corpus/thorsten-de] [--layers 8,12,16]
 
-Methode nach Bartelds et al. (2022, „Neural representations for modeling variation in speech“): Beide Aufnahmen
-desselben Satzes laufen durch ein mehrsprachiges Spracherkennungsnetz (hier Parakeets FastConformer-Encoder, der
-Deutsch kann); die Merkmale einer mittleren Schicht (dort sitzt die Aussprache, weniger der Sprecher) werden per DTW
-aufeinander abgebildet; der mittlere Kosinus-Abstand entlang des Pfades ist der Abstand. Bartelds fand damit r = −0,87
-zur menschlich beurteilten Muttersprachlichkeit, auch mit nur einem Referenzsprecher (−0,86).
+Method after Bartelds et al. (2022, "Neural representations for modeling variation in speech"): both recordings of the
+same sentence run through a multilingual speech recognition network (here the FastConformer encoder of Parakeet, which
+knows German); the features of a middle layer (where pronunciation sits, less the speaker) are aligned with DTW; the
+mean cosine distance along the path is the distance. Bartelds found r = -0.87 with human ratings of nativeness, also
+with a single reference speaker (-0.86).
 
-Ergebnis je System: mittlerer Abstand über alle Sätze (kleiner = näher an der Muttersprache), je Schicht und gemittelt.
-Ein Teil des Abstands ist immer der andere Sprecher und die Synthese an sich; vergleichbar sind darum Stimmen
-untereinander, geeicht an Ankern: eine muttersprachliche Stimme (Pocket ``juergen``) und klar englisch gefärbte
-(Pocket ``alba`` auf Deutsch, das englische Phonon-Modell mit deutschem Text).
+Result per system: mean distance over all sentences (smaller = closer to the native speaker), per layer and averaged.
+Part of the distance is always the other speaker and synthesis as such; voices are therefore comparable with each
+other, calibrated on anchors: a native voice and clearly English-coloured ones.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pruefstand import load_wav  # noqa: E402
+from paths import CORPUS
+from voice_bench import load_wav
 
-ROOT = Path(__file__).resolve().parent.parent
 _MODEL = None
 
 
@@ -41,7 +38,7 @@ def _encoder():
 
 
 def layer_features(audio16: np.ndarray, layers: list[int]) -> dict[int, np.ndarray]:
-    """Ausgaben der gewünschten Encoder-Schichten (1-basiert), je [Rahmen, 1024], Rahmen à 80 ms."""
+    """Outputs of the requested encoder layers (1-based), each [frames, 1024], frames of 80 ms."""
     import mlx.core as mx
     from parakeet_mlx.audio import get_logmel
 
@@ -65,7 +62,7 @@ def layer_features(audio16: np.ndarray, layers: list[int]) -> dict[int, np.ndarr
 
 
 def trim_silence(audio: np.ndarray, sr: int, thresh_db: float = -40.0) -> np.ndarray:
-    """Stille an Anfang und Ende weg (sonst vergleicht DTW Pausenlängen statt Aussprache)."""
+    """Drops the silence at the start and the end (otherwise DTW compares pause lengths, not pronunciation)."""
     n = len(audio) // 160 * 160
     e = 20 * np.log10(np.sqrt((audio[:n].reshape(-1, 160) ** 2).mean(axis=1)) + 1e-9)
     idx = np.where(e > e.max() + thresh_db)[0]
@@ -76,7 +73,7 @@ def trim_silence(audio: np.ndarray, sr: int, thresh_db: float = -40.0) -> np.nda
 
 
 def dtw_distance(a: np.ndarray, b: np.ndarray) -> float:
-    """Mittlerer Kosinus-Abstand entlang des besten DTW-Pfades (Schritte (1,0), (0,1), (1,1))."""
+    """Mean cosine distance along the best DTW path (steps (1,0), (0,1), (1,1))."""
     an = a / (np.linalg.norm(a, axis=1, keepdims=True) + 1e-9)
     bn = b / (np.linalg.norm(b, axis=1, keepdims=True) + 1e-9)
     cost = 1.0 - an @ bn.T
@@ -114,22 +111,22 @@ def measure(system_dir: Path, ref_dir: Path, layers: list[int], cache: dict) -> 
         if len(vals):
             summary[f"L{L}"] = round(float(vals.mean()), 4)
     if summary:
-        summary["mittel"] = round(float(np.mean(list(summary.values()))), 4)
-    return {"system": system_dir.name, "referenz": ref_dir.name, "saetze": per, "zusammen": summary}
+        summary["mean"] = round(float(np.mean(list(summary.values()))), 4)
+    return {"system": system_dir.name, "reference": ref_dir.name, "sentences": per, "summary": summary}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("dirs", nargs="+")
-    ap.add_argument("--ref", default=str(ROOT / "samples" / "referenz" / "thorsten-de"))
+    ap.add_argument("--ref", default=str(CORPUS / "thorsten-de"))
     ap.add_argument("--layers", default="8,12,16")
     args = ap.parse_args()
     layers = [int(x) for x in args.layers.split(",")]
     cache: dict = {}
     for d in args.dirs:
         res = measure(Path(d), Path(args.ref), layers, cache)
-        (Path(d) / "akzent.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
-        print(res["system"], json.dumps(res["zusammen"]), f"n={len(res['saetze'])}", flush=True)
+        (Path(d) / "accent.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(res["system"], json.dumps(res["summary"]), f"n={len(res['sentences'])}", flush=True)
 
 
 if __name__ == "__main__":
