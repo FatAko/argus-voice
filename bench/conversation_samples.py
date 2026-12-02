@@ -137,8 +137,9 @@ def main() -> None:
             while sink.buffered_seconds > 0:  # "play" to the end
                 time.sleep(0.05)
             audio = np.concatenate(sink.parts) if sink.parts else np.zeros(1, np.float32)
-            sf.write(out / FOLDERS[lang] / f"{name}.wav", audio, 48000)
-            print(lang, name, f"{len(audio) / 48000:.1f} s", flush=True)
+            audio = soxr.resample(audio, 48000, 24000, quality="VHQ")  # the voice's own rate: nothing is lost
+            sf.write(out / FOLDERS[lang] / f"{name}.wav", np.clip(audio, -1.0, 1.0), 24000, subtype="PCM_16")
+            print(lang, name, f"{len(audio) / 24000:.1f} s", flush=True)
             speaker.close()
 
 
